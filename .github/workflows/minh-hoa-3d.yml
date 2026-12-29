@@ -17,7 +17,7 @@ jobs:
   render:
     if: github.ref == 'refs/heads/experiment/minh-hoa-3d'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,13 +45,44 @@ jobs:
         run: python minh_hoa_3d/render.py minh_hoa_3d/demos/con_lac.json --out output_mh3d/con_lac.mp4
       - name: Verify decoded MP4
         run: python minh_hoa_3d/test_engine.py output_mh3d/preview.mp4 output_mh3d/mat_doc.mp4 output_mh3d/con_lac.mp4
+      - name: Restore shared voice environment (read only)
+        id: voice-venv
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/venv
+          key: kc-venv-${{ runner.os }}-py312-${{ hashFiles('ke_chuyen/requirements.txt') }}-v1
+      - name: Restore shared voice models (read only)
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            ~/.cache/vieneu
+          key: kc-models-v1
+      - name: Install repo VieNeu voice stack
+        run: |
+          if ! ~/venv/bin/python -c 'import vieneu, faster_whisper, scipy' >/dev/null 2>&1; then
+            python -m venv ~/venv
+            ~/venv/bin/pip install -r ke_chuyen/requirements.txt
+            ~/venv/bin/pip install vieneu==3.8.7 tokenizers==0.22.2 huggingface-hub==1.33.0 --extra-index-url https://download.pytorch.org/whl/cpu
+          fi
+          ~/venv/bin/pip install -r minh_hoa_3d/requirements.txt
+      - name: Render real narrated demos using shared voice engine
+        env:
+          SO_LUOT: "2"
+          FAKE_TTS: ""
+        run: |
+          ~/venv/bin/python -u minh_hoa_3d/render.py minh_hoa_3d/demos/mat_doc_voice.json --out output_mh3d/mat_doc_voice.mp4
+          ~/venv/bin/python -u minh_hoa_3d/render.py minh_hoa_3d/demos/con_lac_voice.json --out output_mh3d/con_lac_voice.mp4
+      - name: Verify actual narrated MP4 audio and timing
+        run: ~/venv/bin/python minh_hoa_3d/test_engine.py output_mh3d/mat_doc_voice.mp4 output_mh3d/con_lac_voice.mp4
       - name: Render optional job
         run: |
           if test -f minh_hoa_3d/job.json; then
-            python minh_hoa_3d/render.py minh_hoa_3d/job.json --out output_mh3d/custom.mp4
-            python minh_hoa_3d/test_engine.py output_mh3d/custom.mp4
+            ~/venv/bin/python minh_hoa_3d/render.py minh_hoa_3d/job.json --out output_mh3d/custom.mp4
+            ~/venv/bin/python minh_hoa_3d/test_engine.py output_mh3d/custom.mp4
           fi
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: mh3d-experiment
           path: output_mh3d/

@@ -43,7 +43,14 @@ Nếu thấy lỗi, sửa scene hoặc renderer gốc rồi chạy lại test v�
 
 Kind hỗ trợ: `intro`, `ramp`, `pendulum`. Ảnh dọc 540×960, 720×1280, 1080×1920 (đã test video ở 540×960); 24 hoặc 30 fps; tối đa 20 cảnh, 180 giây. Thời lượng từng cảnh phải khớp khung hình. Hiện các mô hình vật lý là minh họa định tính, không phải phần mềm mô phỏng đo lường.
 
-Có thể thêm giọng thu sẵn bằng `--voiceover /path/to/narration.wav` (cần tự canh thời lượng lời với cảnh). Chưa tích hợp hay kiểm thử VieNeu, Whisper, giọng đọc tự động, đồng bộ lời hoặc nhạc.
+Chọn `voice` theo danh sách 15 giọng miền Bắc của engine chung. Mỗi cảnh có thể có `narration` (tối đa 200 ký tự), nếu bỏ trống thì đọc `caption`. `narration.py` gọi nguyên hàm `ke_chuyen/dung_phim.py:doc_giong` để dùng VieNeu, từ điển phát âm, Whisper kiểm tra và chọn lượt đọc tốt. Cảnh được căn lại theo thời lượng lời thật: 0,15s trước lời, ít nhất 0,25s sau lời, không cắt giữa câu. Bản preview có giọng đọc lấy trọn cảnh đầu. QA kiểm tra AAC và tín hiệu cho từng cảnh, ghi kết quả Whisper; cảnh câm làm hỏng job. Nếu Whisper không kiểm được hoặc điểm dưới 0,8, cần nghe lại. Không dùng FAKE_TTS cho bản xuất.
+Có thể thêm giọng thu sẵn bằng `--voiceover /path/to/narration.wav` (cần tự canh thời lượng lời với cảnh, không kết hợp cùng trường `voice`). Chưa tích hợp nhạc.
+
+```bash
+# Chạy trong môi trường đã cài VieNeu theo workflow của Kể chuyện
+python minh_hoa_3d/render.py minh_hoa_3d/demos/mat_doc_voice.json --out out/mat_doc_voice.mp4
+python minh_hoa_3d/test_engine.py out/mat_doc_voice.mp4
+```
 
 ## Cách ly
 
@@ -55,4 +62,4 @@ Có thể thêm giọng thu sẵn bằng `--voiceover /path/to/narration.wav` (c
 
 ## Bước tiếp theo nếu duyệt
 
-Mở rộng thư viện asset/scene/camera; adapter tạo storyboard bằng AI với schema cho phép; nối VieNeu và thời lượng lời hiện có; thêm job_id, trạng thái và tải video qua worker, tách namespace khỏi engine cũ; kiểm tra nhiều chủ đề dài khác trước khi phát hành.
+Mở rộng thư viện asset/scene/camera; adapter tạo storyboard bằng AI với schema cho phép; thêm job_id, trạng thái và tải video qua worker, tách namespace khỏi engine cũ; kiểm tra nhiều chủ đề dài khác trước khi phát hành.
