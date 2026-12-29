@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Đọc truyện – voice dài 50 phút</title>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#100d0a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#100d0a; --bg2:#17120d; --card:#1e1812; --card2:#261e15; --inset:#130f0b;
+    --line:#3d3327; --line2:#54452f;
+    --ink:#f3ead9; --mo:#c9b99f; --yel:#ffd93b; --gold:#e8b64c; --amber:#d98a2b; --red:#e05236;
+    --serif:"Playfair Display",Georgia,serif; --sans:"Be Vietnam Pro",-apple-system,"Segoe UI",system-ui,sans-serif;
+    --r:20px; --shadow:0 24px 60px rgba(0,0,0,.5),0 2px 10px rgba(0,0,0,.4);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%}
+  body{
+    background:
+      radial-gradient(1100px 520px at 85% -10%,rgba(232,182,76,.14),transparent 60%),
+      radial-gradient(900px 600px at -10% 30%,rgba(217,138,43,.07),transparent 55%),
+      linear-gradient(180deg,var(--bg2),var(--bg) 340px);
+    color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6;min-height:100vh;
+  }
+  ::selection{background:rgba(255,217,59,.85);color:#17130f}
+  main{max-width:980px;margin:0 auto;padding:clamp(20px,4vw,44px) clamp(14px,3vw,32px) 56px}
+  .an{display:none!important}
+  .mo{color:var(--mo);font-size:14.5px}
+
+  /* ---------- hero ---------- */
+  .hero{padding:clamp(8px,2vw,20px) 2px 26px}
+  .eyebrow{display:flex;align-items:center;gap:12px;color:var(--gold);font-size:12.5px;font-weight:700;letter-spacing:.22em;text-transform:uppercase}
+  .eyebrow::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,var(--line2),transparent)}
+  h1{font-family:var(--serif);font-weight:800;font-size:clamp(42px,7vw,68px);line-height:1.05;margin:14px 0 10px;letter-spacing:.01em}
+  h1 em{font-style:italic;font-weight:600;color:var(--gold)}
+  .hero p{max-width:62ch;color:var(--mo);font-size:clamp(15px,2vw,17px);margin:0}
+  .song{display:flex;align-items:flex-end;gap:4px;height:44px;margin:24px 0 4px}
+  .song i{width:5px;border-radius:3px;background:linear-gradient(180deg,var(--yel),var(--amber));opacity:.9;animation:song 1.6s ease-in-out infinite}
+  .song i:nth-child(3n){animation-delay:.25s}.song i:nth-child(4n){animation-delay:.5s}.song i:nth-child(5n){animation-delay:.12s}
+  @keyframes song{0%,100%{transform:scaleY(.55)}50%{transform:scaleY(1)}}
+  .song i{transform-origin:bottom}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .chip{border:1px solid var(--line);background:rgba(38,30,21,.65);color:var(--ink);border-radius:999px;padding:7px 14px;font-size:13.5px;font-weight:600}
+  .chip b{color:var(--gold);font-weight:800}
+
+  /* ---------- cards & form ---------- */
+  section{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--r);padding:clamp(18px,3.4vw,30px);margin:20px 0;box-shadow:var(--shadow)}
+  h2{font-family:var(--serif);font-weight:700;font-size:clamp(23px,3.4vw,29px);margin:0 0 6px}
+  .sub{color:var(--mo);font-size:14.5px;margin:0 0 8px}
+  label{display:block;font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin:22px 0 8px}
+  .hang2{display:grid;grid-template-columns:1fr;gap:0}
+  @media(min-width:761px){.hang2{grid-template-columns:1.6fr 1fr;gap:20px}.hang2 label{margin-top:18px}}
+  input[type=text],input[type=password],select,textarea{
+    width:100%;font:inherit;font-size:16px;color:var(--ink);
+    background:var(--inset);border:1px solid var(--line);border-radius:14px;padding:14px 16px;
+    transition:border-color .18s,box-shadow .18s;
+  }
+  input::placeholder,textarea::placeholder{color:#8a7a63}
+  select{appearance:none;-webkit-appearance:none;min-height:54px;font-weight:600;cursor:pointer;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23e8b64c' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 16px center;padding-right:44px}
+  textarea{min-height:clamp(280px,44vh,420px);line-height:1.78;font-size:17px;resize:vertical}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(232,182,76,.28)}
+  #dem{margin-top:12px;padding:12px 16px;border:1px dashed var(--line2);border-radius:14px;background:rgba(232,182,76,.05);font-size:15px;color:var(--mo)}
+  #dem b{color:var(--yel)}
+  .bao{background:rgba(232,182,76,.09);border:1px solid rgba(232,182,76,.35);border-left:4px solid var(--gold);padding:13px 16px;font-size:15px;margin-top:16px;border-radius:12px}
+  .loi{background:rgba(224,82,54,.12);border:1px solid rgba(224,82,54,.45);border-left:4px solid var(--red);padding:13px 16px;margin-top:16px;border-radius:12px}
+  .bao a,.loi a{color:var(--yel)}
+
+  button,a.nut{font:inherit;font-weight:700;border:1px solid var(--line2);border-radius:999px;padding:11px 20px;background:rgba(38,30,21,.7);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:48px;transition:background .18s,border-color .18s,box-shadow .18s}
+  button:hover,a.nut:hover{border-color:var(--gold);background:rgba(232,182,76,.12)}
+  button:focus-visible,a.nut:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+  button.chinh{
+    width:100%;min-height:62px;margin-top:22px;border:0;border-radius:16px;
+    background:linear-gradient(135deg,var(--yel),var(--gold) 55%,var(--amber));
+    color:#221806;font-size:19px;font-weight:800;letter-spacing:.01em;
+    box-shadow:0 14px 34px rgba(217,138,43,.35),inset 0 1px 0 rgba(255,255,255,.55);
+  }
+  button.chinh:hover{box-shadow:0 18px 42px rgba(217,138,43,.45),inset 0 1px 0 rgba(255,255,255,.55);background:linear-gradient(135deg,#ffe45e,var(--gold) 55%,var(--amber))}
+  button:disabled{opacity:.45;cursor:default;box-shadow:none}
+  .hang{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .quay{display:inline-block;width:16px;height:16px;border:3px solid #55493a;border-top-color:var(--yel);border-radius:50%;animation:q 1s linear infinite;vertical-align:-3px;margin-right:8px}
+  @keyframes q{to{transform:rotate(360deg)}}
+  video{width:100%;display:block;margin:16px 0;border-radius:16px;background:#000;border:1px solid var(--line)}
+
+  /* ---------- episode list (JS-generated .tap) ---------- */
+  #ds{margin-top:6px}
+  .tap{background:var(--inset);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0;transition:border-color .18s}
+  .tap:hover{border-color:var(--line2)}
+  .tap b{font-family:var(--serif);font-size:19px;font-weight:700;line-height:1.35}
+  .tap .mo{display:inline-block;margin-top:6px;background:rgba(232,182,76,.1);border:1px solid rgba(232,182,76,.3);color:var(--gold);border-radius:999px;padding:3px 12px;font-size:13px;font-weight:600}
+  .tap .hang{margin-top:14px}
+  .tap button,.tap a.nut{padding:8px 18px;font-size:14px;min-height:44px}
+
+  /* ---------- login ---------- */
+  #vao{max-width:420px;margin:12vh auto 0;padding:0 16px}
+  #vao .the{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:24px;padding:34px 30px;box-shadow:var(--shadow);text-align:left}
+  #vao h1{font-size:38px;margin:10px 0 4px}
+  #vao .song{height:30px;margin:16px 0 0}
+  #mkLoi{color:#ff9a82;min-height:22px}
+  @media(prefers-reduced-motion:reduce){.song i,.quay{animation:none}*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="vao" class="an"><div class="the">
+  <div class="eyebrow">Xưởng video</div>
+  <h1>Đọc <em>truyện</em></h1>
+  <p class="mo">Nhập mật khẩu để vào phòng dựng tập đọc.</p>
+  <div class="song" aria-hidden="true"><i style="height:40%"></i><i style="height:75%"></i><i style="height:100%"></i><i style="height:55%"></i><i style="height:85%"></i><i style="height:45%"></i><i style="height:95%"></i><i style="height:60%"></i><i style="height:80%"></i><i style="height:38%"></i><i style="height:70%"></i><i style="height:100%"></i><i style="height:52%"></i><i style="height:88%"></i><i style="height:64%"></i><i style="height:42%"></i></div>
+  <label for="mk">Mật khẩu</label><input type="password" id="mk" autocomplete="current-password">
+  <button class="chinh" onclick="vao()">Vào phòng dựng</button>
+  <p id="mkLoi" class="mo"></p>
+</div></div>
+<div id="app" class="an">
+<main>
+  <header class="hero">
+    <div class="eyebrow">Xưởng video · YouTube</div>
+    <h1>Đọc <em>truyện</em></h1>
+    <p>Một tập đọc voice dài khoảng 50 phút, khung ngang 1920×1080, nền tối không ảnh, phụ đề chạy theo lời. Dán truyện vào, chọn giọng, bấm dựng rồi chờ máy đọc.</p>
+    <div class="song" aria-hidden="true"><i style="height:35%"></i><i style="height:70%"></i><i style="height:100%"></i><i style="height:52%"></i><i style="height:86%"></i><i style="height:44%"></i><i style="height:96%"></i><i style="height:62%"></i><i style="height:80%"></i><i style="height:38%"></i><i style="height:74%"></i><i style="height:100%"></i><i style="height:56%"></i><i style="height:90%"></i><i style="height:66%"></i><i style="height:42%"></i><i style="height:82%"></i><i style="height:58%"></i><i style="height:94%"></i><i style="height:48%"></i><i style="height:76%"></i><i style="height:100%"></i><i style="height:60%"></i><i style="height:84%"></i><i style="height:40%"></i><i style="height:72%"></i><i style="height:98%"></i><i style="height:54%"></i><i style="height:88%"></i><i style="height:64%"></i></div>
+    <div class="chips">
+      <span class="chip"><b>~50 phút</b> mỗi tập</span>
+      <span class="chip"><b>1920×1080</b> ngang YouTube</span>
+      <span class="chip"><b>15 giọng</b> miền Bắc</span>
+      <span class="chip">Phụ đề <b>theo lời đọc</b></span>
+    </div>
+  </header>
+  <section>
+    <h2>Tạo tập đọc mới</h2>
+    <p class="sub">Truyện càng liền mạch, giọng đọc càng tự nhiên. Nội dung tự lưu trên máy này.</p>
+    <div class="hang2">
+      <div>
+        <label for="ten">Tên tập</label>
+        <input type="text" id="ten" maxlength="120" placeholder="Ví dụ: Tổng tài lạnh lùng và cô vợ hợp đồng – Tập 1">
+      </div>
+      <div>
+        <label for="giong">Giọng đọc</label>
+        <select id="giong"></select>
+      </div>
+    </div>
+    <label for="truyen">Nội dung truyện</label>
+    <textarea id="truyen" spellcheck="false" placeholder="Dán toàn bộ truyện của tập này vào đây…"></textarea>
+    <div id="dem" class="mo"></div>
+    <div class="bao">1 tập ~50 phút ≈ 7.500–8.000 chữ; tối đa ~55.000 ký tự. Truyện dài hơn thì chia thành nhiều tập. Máy dựng tập 50 phút thường mất khá lâu, cứ đóng trang, mở lại vẫn theo dõi được.</div>
+    <button class="chinh" id="tao" onclick="tao()">Dựng tập đọc</button>
+    <div id="viec"></div>
+  </section>
+  <section>
+    <h2>Tập đã dựng</h2>
+    <p class="sub">Video tự ẩn sau 2 ngày, chưa bị xoá khỏi kho.</p>
+    <div id="ds" class="mo">Đang tải…</div>
+  </section>
+</main>
+</div>
+<script>
+const $ = i => document.getElementById(i);
+const thoat = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+const GIONG = ['Hải Đăng','Quốc Tuấn','Phạm Tuyên','Xuân Vĩnh','Thiện Minh','Thanh Bình','Minh Đức','Thiền Tâm Đức','Adam bựa','Đoan Trang','Ngọc Huyền','Trúc Ly','Ngọc Linh','Quỳnh Anh','Mai Anh'];
+const L = (k, v) => v === undefined ? localStorage.getItem('dt_' + k) : localStorage.setItem('dt_' + k, v);
+let DS = [], dangTheo = '';
+
+async function api(path, body) {
+  const r = await fetch(path, body ? { method:'POST', headers:{ 'content-type':'application/json' }, body: JSON.stringify(body) } : {});
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401) { $('app').classList.add('an'); $('vao').classList.remove('an'); throw new Error('Cần đăng nhập'); }
+  if (!r.ok) throw new Error(d.error || 'Lỗi ' + r.status);
+  return d;
+}
+async function vao() {
+  $('mkLoi').textContent = '';
+  try {
+    const r = await fetch('/api/login', { method:'POST', headers:{ 'content-type':'application/json' }, body: JSON.stringify({ pw: $('mk').value }) });
+    if (!r.ok) throw new Error('Sai mật khẩu');
+    $('vao').classList.add('an'); $('app').classList.remove('an');
+    mo();
+  } catch (e) { $('mkLoi').textContent = e.message; }
+}
+$('mk').addEventListener('keydown', e => { if (e.key === 'Enter') vao(); });
+
+function demChu() {
+  const t = $('truyen').value, chu = (t.trim().match(/\S+/g) || []).length;
+  const thap = Math.round(chu / 170), cao = Math.round(chu / 140);
+  $('dem').innerHTML = chu ? `<b>${chu.toLocaleString('vi-VN')} chữ</b> · ${t.length.toLocaleString('vi-VN')} ký tự · đọc khoảng <b>${thap}–${cao} phút</b>` +
+    (t.length > 55000 ? ' · <b style="color:var(--red)">quá dài, hãy chia tập</b>' : '') : 'Chưa có nội dung.';
+  L('ten', $('ten').value); L('truyen', t); L('giong', $('giong').value);
+}
+
+async function tao() {
+  const script = $('truyen').value.trim();
+  if (script.length < 200) { $('viec').innerHTML = '<div class="loi">Truyện quá ngắn, cần ít nhất khoảng 200 ký tự.</div>'; return; }
+  if (script.length > 56000) { $('viec').innerHTML = '<div class="loi">Truyện quá dài (tối đa ~55.000 ký tự). Hãy chia thành nhiều tập.</div>'; return; }
+  $('tao').disabled = true;
+  try {
+    const d = await api('/api/dt/tao', { title: $('ten').value.trim() || 'Đọc truyện', script, giong: $('giong').value });
+    L('viec', d.id);
+    theo(d.id);
+  } catch (e) {
+    if (e.message !== 'Cần đăng nhập') $('viec').innerHTML = `<div class="loi">${thoat(e.message)}</div>`;
+    $('tao').disabled = false;
+  }
+}
+
+async function theo(id) {
+  if (!id || dangTheo === id) return;
+  dangTheo = id; $('tao').disabled = true;
+  const t0 = Date.now();
+  for (;;) {
+    let d;
+    try { d = await api('/api/dt/trangthai/' + id); }
+    catch (e) { if (e.message === 'Cần đăng nhập') { dangTheo = ''; return; } d = { state:'dang' }; }
+    if (d.state === 'xong') {
+      localStorage.removeItem('dt_viec'); dangTheo = ''; $('tao').disabled = false;
+      const phut = Math.round((d.info.seconds || 0) / 60 * 10) / 10;
+      const mat = (d.info.cau_mat_tieng || []).length;
+      $('viec').innerHTML = `<div class="bao"><b>Xong: ${thoat(d.info.title || '')}</b> · ${phut} phút · ${(d.info.words || 0).toLocaleString('vi-VN')} chữ` +
+        (mat ? `<br>Có ${mat} đoạn mất tiếng (máy thay khoảng lặng), nên nghe lại trước khi đăng.` : '') + `</div>` +
+        `<video src="/dt/v/${id}" controls playsinline preload="metadata"></video>` +
+        `<p class="hang"><a class="nut" href="/dt/v/${id}/tai">Tải video về</a></p>`;
+      danhSach();
+      return;
+    }
+    if (d.state === 'loi') {
+      localStorage.removeItem('dt_viec'); dangTheo = ''; $('tao').disabled = false;
+      $('viec').innerHTML = `<div class="loi">${thoat(d.error || 'Máy dựng báo lỗi.')}` +
+        (d.url ? `<br><a href="${thoat(d.url)}" target="_blank" rel="noopener" style="color:var(--yel)">Mở trang máy dựng trên GitHub</a>` : '') + `</div>`;
+      return;
+    }
+    const phutCho = Math.round((Date.now() - t0) / 60000);
+    $('viec').innerHTML = `<div class="bao"><span class="quay"></span>${d.state === 'cho' ? 'Đang chờ máy dựng' : 'Đang đọc truyện và ghép video'}… đã chờ ${phutCho} phút. Tập 50 phút dựng lâu, có thể đóng trang, mở lại vẫn xem được.` +
+      (d.url ? `<br><a href="${thoat(d.url)}" target="_blank" rel="noopener" style="color:var(--yel)">Xem tiến trình trên GitHub Actions</a>` : '') + `</div>`;
+    await new Promise(r => setTimeout(r, 10000));
+  }
+}
+
+async function danhSach() {
+  try {
+    if (!window.dsUrl) await new Promise(r => addEventListener('DOMContentLoaded', r, { once:true }));
+    const d = await api(window.dsUrl ? window.dsUrl('/api/dt/ds') : '/api/dt/ds');
+    DS = d.items || [];
+    $('ds').innerHTML = DS.length ? DS.map((v, i) => `<div class="tap"><b>${thoat(v.title || 'Tập đọc')}</b><br>` +
+      `<span class="mo">${Math.round((v.seconds || 0) / 60 * 10) / 10} phút · ${(v.words || 0).toLocaleString('vi-VN')} chữ · ${new Date(v.at).toLocaleDateString('vi-VN')}</span>` +
+      `<div class="hang"><a class="nut" href="/dt/v/${v.id}" target="_blank" rel="noopener">Xem</a>` +
+      `<a class="nut" href="/dt/v/${v.id}/tai">Tải về</a>` +
+      `<button onclick="xoa(this,${i})">Xoá</button></div></div>`).join('')
+      : 'Chưa có tập nào trong 2 ngày gần đây.';
+    if (window.nutCu) window.nutCu($('ds'), d.an, danhSach);
+  } catch (e) {
+    if (e.message !== 'Cần đăng nhập') $('ds').textContent = 'Chưa tải được danh sách: ' + e.message;
+  }
+}
+async function xoa(n, i) {
+  if (n.dataset.ok !== '1') { n.dataset.ok = '1'; n.textContent = 'Bấm lần nữa để xoá'; setTimeout(() => { n.dataset.ok = ''; n.textContent = 'Xoá'; }, 4000); return; }
+  await api('/api/dt/xoa', { id: DS[i].id });
+  danhSach();
+}
+
+function mo() {
+  $('giong').innerHTML = GIONG.map(g => `<option${g === (L('giong') || 'Thiện Minh') ? ' selected' : ''}>${g}</option>`).join('');
+  $('ten').value = L('ten') || '';
+  $('truyen').value = L('truyen') || '';
+  demChu();
+  danhSach();
+  const viec = L('viec');
+  if (viec) theo(viec);
+}
+for (const id of ['ten', 'truyen', 'giong']) $(id).addEventListener('input', demChu);
+(async () => {
+  try { await api('/api/dt/ds'); $('app').classList.remove('an'); mo(); }
+  catch (e) { /* 401 thì api() đã hiện ô mật khẩu */ }
+})();
+</script>
+</body></html>
