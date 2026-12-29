@@ -2,14 +2,14 @@
 # Đọc truyện dài: dán truyện chữ -> video ngang 1920x1080, nền tối không ảnh,
 # một giọng đọc liền mạch + phụ đề cháy + thanh tiến trình. Dựng trên GitHub Actions.
 # Dùng: python doc_truyen/doc.py job.json out
-# job = {id, title, script, giong}
+# job = {id, title, script, giong} hoặc {id, title, script_path, giong} (truyện dài cất trong kho)
 import json, math, os, re, shutil, subprocess, sys, time, unicodedata, wave
 
 T0 = time.time()
 GIONG_BAC = ['Hải Đăng', 'Quốc Tuấn', 'Phạm Tuyên', 'Xuân Vĩnh', 'Thiện Minh', 'Thanh Bình',
              'Minh Đức', 'Thiền Tâm Đức', 'Adam bựa', 'Đoan Trang', 'Ngọc Huyền', 'Trúc Ly',
              'Ngọc Linh', 'Quỳnh Anh', 'Mai Anh']
-WORDS_PER_SEC = 2.6          # ~155 chữ/phút, dùng để ước lượng và thay khoảng lặng
+WORDS_PER_SEC = 4.0          # ~240 chữ/phút (đo thật: 90 chữ -> 21 giây), ước lượng + thay khoảng lặng
 PAUSE_CHUNK = 0.25
 PAUSE_PARA = 0.6
 
@@ -257,6 +257,17 @@ def main():
         job = json.load(f)
     title = str(job.get('title') or 'Đọc truyện').strip()[:120] or 'Đọc truyện'
     script = str(job.get('script') or '').strip()
+    if not script and job.get('script_path'):
+        rel = str(job['script_path'])
+        here = os.path.dirname(os.path.abspath(__file__))
+        for cand in (os.path.join(os.getcwd(), rel), os.path.join(os.path.dirname(here), rel), rel):
+            if os.path.isfile(cand):
+                with open(cand, encoding='utf-8') as f:
+                    script = f.read().strip()
+                log(f'Đọc kịch bản từ {rel}: {len(script)} ký tự')
+                break
+        else:
+            raise ValueError(f'Không thấy file kịch bản {rel} trong kho.')
     if len(script) < 50:
         raise ValueError('Truyện quá ngắn.')
     chunks = chunk_script(script)
