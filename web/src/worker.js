@@ -7,6 +7,7 @@ import KT_PAGE from './kich_tinh.html';
 import AM_PAGE from './anime.html';
 import DT_PAGE from './doc_truyen.html';
 import SUA_CANH from './sua_canh.html';     // bảng sửa từng cảnh
+import MH3D_PAGE from './minh_hoa_3d.html';  // thử nghiệm, chỉ bật bằng MH3D_ENABLED
 import CHUNG from './chung.html';           // thanh chuyển phần mềm, lưu vào Ảnh, xem phim trong trang: dùng chung cho mọi trang
 
 const WF = 'render.yml';
@@ -296,31 +297,41 @@ async function videoProxy(req, env, id, dl, loai = 'job') {
   return new Response(src.body, { status: src.status === 206 ? 206 : 200, headers: h });
 }
 
-const trang = h => new Response(h.replace(/(<\/body>\s*)?<\/html>\s*$/, () => CHUNG + SUA_CANH + '</body></html>'), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+// Khi không bật cờ, HTML và hành vi các phương pháp cũ giữ nguyên.
+const menuMH3D = '<a href="/minh-hoa-3d"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Minh họa 3D</span><small>Thử nghiệm</small></a>';
+const chungMH3D = CHUNG.replace('repeat(6,1fr)', 'repeat(7,1fr)').replace('</nav>', menuMH3D + '</nav>');
+const trang = (h, mh3d = false) => new Response(h.replace(/(<\/body>\s*)?<\/html>\s*$/, () => (mh3d ? chungMH3D : CHUNG) + SUA_CANH + '</body></html>'), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const p = url.pathname;
+    const mh3d = env.MH3D_ENABLED === '1';
+    const trangHienTai = h => trang(h, mh3d);
+    if (p === '/minh-hoa-3d' || p === '/minh-hoa-3d/') {
+      return mh3d && req.method === 'GET'
+        ? new Response(MH3D_PAGE, {headers: {'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})
+        : new Response('Not found', {status:404});
+    }
     if (p === '/' || p === '/index.html') {
-      return trang(PAGE);
+      return trangHienTai(PAGE);
     }
     if (p === '/phim-hay' || p === '/phim-hay/') {
-      return trang(PH_PAGE);
+      return trangHienTai(PH_PAGE);
     }
     if (p === '/anime' || p === '/anime/') {
-      return trang(AM_PAGE);
+      return trangHienTai(AM_PAGE);
     }
     if (p === '/kich-tinh' || p === '/kich-tinh/') {
-      return trang(KT_PAGE);
+      return trangHienTai(KT_PAGE);
     }
     if (p === '/ke-chuyen/mot-nguoi' || p === '/ke-chuyen/mot-nguoi/') {   // chuyện du học, một người kể: dùng máy của Kịch tính, câu lệnh riêng
-      return trang(KT_PAGE.replace('<style>', '<script>window.DH=1</script><style>'));
+      return trangHienTai(KT_PAGE.replace('<style>', '<script>window.DH=1</script><style>'));
     }
     if (p === '/ke-chuyen' || p === '/ke-chuyen/') {
-      return trang(KC_PAGE);
+      return trangHienTai(KC_PAGE);
     }
     if (p === '/doc-truyen' || p === '/doc-truyen/') {
-      return trang(DT_PAGE);
+      return trangHienTai(DT_PAGE);
     }
     // ---------- biểu tượng ứng dụng (thêm vào màn hình chính) ----------
     if (p === '/apple-touch-icon.png' || p === '/apple-touch-icon-precomposed.png' || p === '/icon-180.png' || p === '/icon-512.png' || p === '/favicon.ico') {

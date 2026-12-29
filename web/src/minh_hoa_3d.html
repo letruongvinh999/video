@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minh họa 3D — thử nghiệm</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f4;color:#1d363c;font:16px/1.5 system-ui,sans-serif}main{max-width:920px;margin:auto;padding:36px 20px 100px}h1{font-size:clamp(26px,5vw,42px);line-height:1.1;margin:18px 0}h2{font-size:21px;margin:0 0 14px}p{max-width:70ch}.panel{background:#fff;border:1px solid #d4e1de;border-radius:16px;padding:20px;margin:18px 0}label{font-size:13px;font-weight:700;display:block}input,select,textarea{display:block;width:100%;border:1px solid #b7ccc7;border-radius:8px;padding:11px 12px;font:inherit;color:inherit;background:white;margin:6px 0 13px}textarea{resize:vertical;min-height:74px}button,a.act{cursor:pointer;border:0;background:#126c68;color:white;font:700 15px system-ui;padding:12px 16px;border-radius:9px;display:inline-block;text-decoration:none}button.alt{background:#e2eeeb;color:#215c57}.row{display:grid;grid-template-columns:1fr 1fr;gap:16px}.shot{padding:17px 0;border-top:1px solid #dce7e5}.shot header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.shot header button{padding:5px 12px}.notice{color:#586d70;font-size:14px}.status{min-height:1.5em;color:#a3471c}code{word-break:break-all}@media(max-width:500px){main{padding:20px 12px 75px}.panel{padding:15px}.row{gap:8px}}
+</style></head><body><main>
+<a href="/">← Các phương pháp hiện tại</a>
+<h1>Minh họa 3D</h1><p class="notice">Thử nghiệm độc lập · Tạo kịch bản theo cảnh và xuất job JSON để dựng trên nhánh thử nghiệm. Trang này chưa gửi lệnh dựng lên máy chủ.</p>
+<section class="panel"><h2>Thiết lập video</h2>
+<label>Chủ đề<input id="title" maxlength="100"></label>
+<div class="row"><label>Độ phân giải<select id="size"><option value="540">540 × 960</option><option value="720">720 × 1280</option><option value="1080">1080 × 1920</option></select></label><label>Tốc độ khung hình<select id="fps"><option>24</option><option>30</option></select></label></div>
+<button class="alt" id="rampSample">Mẫu mặt dốc</button> <button class="alt" id="pendSample">Mẫu con lắc</button>
+</section>
+<section class="panel"><h2>Danh sách cảnh</h2><div id="shots"></div><button class="alt" id="add">+ Thêm cảnh</button></section>
+<section class="panel"><h2>Xuất công việc dựng</h2><p class="notice">Lưu job vào <code>minh_hoa_3d/job.json</code> trên nhánh <code>experiment/minh-hoa-3d</code>. Workflow riêng sẽ dựng và kiểm tra MP4, không phát hành hay triển khai trang web.</p>
+<button id="download">Tải job JSON</button> <a class="act" href="https://github.com/letruongvinh999/video/actions" target="_blank" rel="noopener">Xem GitHub Actions</a><p role="status" class="status" id="status"></p>
+</section></main>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),host=$('shots'),status=$('status');
+const demos={ramp:{title:'Vì sao quả bóng lăn nhanh hơn?',shots:[{kind:'intro',duration:3,title:'Bí mật của mặt dốc',caption:'Vì sao một quả bóng ở trên cao có thể tự lăn xuống?'},{kind:'ramp',duration:7,title:'Từ độ cao đến chuyển động',caption:'Thế năng giảm, động năng tăng. Quả bóng lăn mỗi lúc một nhanh.'}]},pend:{title:'Con lắc chuyển động thế nào?',shots:[{kind:'pendulum',duration:8,title:'Nhịp đập của con lắc',caption:'Ở hai đầu, quả nặng dừng tức thời trước khi đổi chiều.'}]}};
+const template=`<header><strong class="num"></strong><button type="button" class="alt remove">Xóa cảnh</button></header><div class="row"><label>Loại chuyển động<select class="kind"><option value="intro">Robot mở đầu</option><option value="ramp">Mặt dốc</option><option value="pendulum">Con lắc</option></select></label><label>Thời lượng (giây)<input class="duration" type="number" min="1" max="30" step="any"></label></div><label>Tiêu đề cảnh<input class="title" maxlength="65"></label><label>Chú thích<textarea class="caption" maxlength="115"></textarea></label>`;
+function renumber(){[...host.children].forEach((s,i)=>s.querySelector('.num').textContent='Cảnh '+(i+1))}
+function add(s={kind:'intro',duration:4,title:'',caption:''}){if(host.children.length>=20)return;const el=document.createElement('div');el.className='shot';el.innerHTML=template;for(const k of ['kind','duration','title','caption'])el.querySelector('.'+k).value=s[k];el.querySelector('.remove').onclick=()=>{el.remove();renumber()};host.append(el);renumber()}
+function load(name){const j=demos[name];$('title').value=j.title;host.replaceChildren();j.shots.forEach(add);status.textContent=''}
+$('rampSample').onclick=()=>load('ramp');$('pendSample').onclick=()=>load('pend');$('add').onclick=()=>add();
+$('download').onclick=()=>{try{const width=Number($('size').value),fps=Number($('fps').value),title=$('title').value.trim();const shots=[...host.children].map(s=>({kind:s.querySelector('.kind').value,duration:Number(s.querySelector('.duration').value),title:s.querySelector('.title').value.trim(),caption:s.querySelector('.caption').value.trim()}));if(!title||!shots.length||shots.some(s=>!s.title||!s.caption||!(s.duration>=1&&s.duration<=30)||Math.abs(s.duration*fps-Math.round(s.duration*fps))>1e-6)||shots.reduce((a,s)=>a+s.duration,0)>180)throw Error('Kiểm tra tiêu đề, chú thích, số cảnh và thời lượng (tổng tối đa 180 giây, theo khung hình).');const blob=new Blob([JSON.stringify({title,width,height:width*16/9,fps,shots},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='job.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent='Đã xuất job. Ghép chữ sẽ được kiểm tra lại trước khi dựng.'}catch(e){status.textContent=e.message}};
+load('ramp');
+})();
+</script>
+</body></html>

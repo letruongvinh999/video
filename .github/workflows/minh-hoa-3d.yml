@@ -1,0 +1,59 @@
+name: Minh hoa 3D - thu nghiem
+on:
+  push:
+    branches: ['experiment/minh-hoa-3d']
+    paths:
+      - 'minh_hoa_3d/**'
+      - '.github/workflows/minh-hoa-3d.yml'
+      - 'web/src/minh_hoa_3d.html'
+      - 'web/src/worker.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mh3d-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  render:
+    if: github.ref == 'refs/heads/experiment/minh-hoa-3d'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Verify existing Worker routes
+        run: |
+          baseline=$(mktemp -d)
+          git archive HEAD^ web/src | tar -x -C "$baseline"
+          node minh_hoa_3d/check_worker.mjs "$baseline/web/src" web/src
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          python -m pip install -r minh_hoa_3d/requirements.txt
+      - name: Unit tests
+        run: python minh_hoa_3d/test_engine.py
+      - name: G2 sample and G3 full video
+        run: |
+          mkdir -p output_mh3d
+          python minh_hoa_3d/render.py minh_hoa_3d/demos/mat_doc.json --stage preview --out output_mh3d/preview.mp4
+          python minh_hoa_3d/render.py minh_hoa_3d/demos/mat_doc.json --out output_mh3d/mat_doc.mp4
+      - name: G4 different scene type
+        run: python minh_hoa_3d/render.py minh_hoa_3d/demos/con_lac.json --out output_mh3d/con_lac.mp4
+      - name: Verify decoded MP4
+        run: python minh_hoa_3d/test_engine.py output_mh3d/preview.mp4 output_mh3d/mat_doc.mp4 output_mh3d/con_lac.mp4
+      - name: Render optional job
+        run: |
+          if test -f minh_hoa_3d/job.json; then
+            python minh_hoa_3d/render.py minh_hoa_3d/job.json --out output_mh3d/custom.mp4
+            python minh_hoa_3d/test_engine.py output_mh3d/custom.mp4
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mh3d-experiment
+          path: output_mh3d/
+          if-no-files-found: error
+          retention-days: 7
