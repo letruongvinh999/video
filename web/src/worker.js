@@ -604,9 +604,20 @@ export default {
       if (p === '/api/dt/tao' && req.method === 'POST') {
         const d = await req.json(), script = String(d.script || '');
         if (script.trim().length < 200) return err('Truyện quá ngắn.');
-        if (script.length > 56000) return err('Truyện quá dài (tối đa khoảng 55.000 ký tự, chừng 50 phút đọc). Hãy chia thành nhiều tập.');
+        if (script.length > 120000) return err('Truyện quá dài (tối đa 120.000 ký tự, chừng hơn 50 phút đọc). Hãy chia thành nhiều tập.');
         const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-        const job = JSON.stringify({ id, title: String(d.title || 'Đọc truyện').slice(0, 120), script, giong: String(d.giong || '').slice(0, 40) });
+        const base = { id, title: String(d.title || 'Đọc truyện').slice(0, 120), giong: String(d.giong || '').slice(0, 40) };
+        let job;
+        if (script.length > 45000) {
+          // Kịch bản dài vượt giới hạn payload của workflow_dispatch (~65.535 ký tự):
+          // cất truyện vào kho, máy dựng tự đọc file trong bản checkout.
+          const script_path = `doc_truyen/jobs/${id}.txt`;
+          const up = await gh(env, `/contents/${script_path}`, { method: 'PUT', body: JSON.stringify({ message: `Doc truyen: kich ban ${id}`, content: b64utf8(script) }) });
+          if (!up.ok) return err('Không cất được kịch bản dài vào kho (' + up.status + '): ' + (await up.text()).slice(0, 200), 502);
+          job = JSON.stringify({ ...base, script_path });
+        } else {
+          job = JSON.stringify({ ...base, script });
+        }
         if (job.length > 62000) return err('Truyện quá dài. Hãy chia thành nhiều tập.');
         const r = await gh(env, `/actions/workflows/${DT_WF}/dispatches`, { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { job_id: id, job } }) });
         if (!r.ok) return err('GitHub không nhận lệnh dựng (' + r.status + '): ' + (await r.text()).slice(0, 200), 502);

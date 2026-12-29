@@ -145,7 +145,7 @@
     <label for="truyen">Nội dung truyện</label>
     <textarea id="truyen" spellcheck="false" placeholder="Dán toàn bộ truyện của tập này vào đây…"></textarea>
     <div id="dem" class="mo"></div>
-    <div class="bao">1 tập ~50 phút ≈ 7.500–8.000 chữ; tối đa ~55.000 ký tự. Truyện dài hơn thì chia thành nhiều tập. Máy dựng tập 50 phút thường mất khá lâu, cứ đóng trang, mở lại vẫn theo dõi được.</div>
+    <div class="bao">1 tập 50 phút ≈ 11.500–12.500 chữ; tối đa 120.000 ký tự. Truyện dài hơn thì chia thành nhiều tập. Máy dựng tập 50 phút thường mất khá lâu, cứ đóng trang, mở lại vẫn theo dõi được.</div>
     <button class="chinh" id="tao" onclick="tao()">Dựng tập đọc</button>
     <div id="viec"></div>
   </section>
@@ -183,16 +183,16 @@ $('mk').addEventListener('keydown', e => { if (e.key === 'Enter') vao(); });
 
 function demChu() {
   const t = $('truyen').value, chu = (t.trim().match(/\S+/g) || []).length;
-  const thap = Math.round(chu / 170), cao = Math.round(chu / 140);
+  const thap = Math.round(chu / 260), cao = Math.round(chu / 225);
   $('dem').innerHTML = chu ? `<b>${chu.toLocaleString('vi-VN')} chữ</b> · ${t.length.toLocaleString('vi-VN')} ký tự · đọc khoảng <b>${thap}–${cao} phút</b>` +
-    (t.length > 55000 ? ' · <b style="color:var(--red)">quá dài, hãy chia tập</b>' : '') : 'Chưa có nội dung.';
+    (t.length > 120000 ? ' · <b style="color:var(--red)">quá dài, hãy chia tập</b>' : '') : 'Chưa có nội dung.';
   L('ten', $('ten').value); L('truyen', t); L('giong', $('giong').value);
 }
 
 async function tao() {
   const script = $('truyen').value.trim();
   if (script.length < 200) { $('viec').innerHTML = '<div class="loi">Truyện quá ngắn, cần ít nhất khoảng 200 ký tự.</div>'; return; }
-  if (script.length > 56000) { $('viec').innerHTML = '<div class="loi">Truyện quá dài (tối đa ~55.000 ký tự). Hãy chia thành nhiều tập.</div>'; return; }
+  if (script.length > 120000) { $('viec').innerHTML = '<div class="loi">Truyện quá dài (tối đa 120.000 ký tự). Hãy chia thành nhiều tập.</div>'; return; }
   $('tao').disabled = true;
   try {
     const d = await api('/api/dt/tao', { title: $('ten').value.trim() || 'Đọc truyện', script, giong: $('giong').value });
