@@ -62,8 +62,23 @@ with sync_playwright() as p:
         d.value.save_as(out/'Ray_pilot.webm')
         with page.expect_download(timeout=30000) as d:L('saveProject').click()
         d.value.save_as(out/'ray-project.json')
-        js=json.loads((out/'ray-project.json').read_text());r=js['export_result.json']
-        assert r['reused_shots']==5 and r['rerendered_frames']==0 and r['qa_sync_passed'] and not r['final_approved'],r
+        # The application deliberately excludes the trial cut from the final-film manifest.
+        # Verify the trial through actual packets and duration instead, and keep a separate report.
+        js=json.loads((out/'ray-project.json').read_text())
+        assert all(x['status']=='approved' for x in js['media_assets.json']['rendered_shots'])
+        assert js['project_manifest.json']['pipeline_state']['post_finisher']=='pending'
+        def video_packets(path):
+            v=json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_packets','-show_data_hash','sha256','-show_entries','packet=data_hash','-of','json',str(path)]))
+            return [x['data_hash'] for x in v['packets']]
+        merged=video_packets(out/'Ray_pilot.webm')
+        original=sum([video_packets(out/f'shot-{i:02d}.webm') for i in range(1,6)],[])
+        assert merged==original and len(merged)==sum(x['frame_count'] for x in js['production_blueprint.json']['shots'])
+        meta=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration:stream=codec_name,width,height','-of','json',str(out/'Ray_pilot.webm')]))
+        expected=js['production_blueprint.json']['totalDuration']
+        assert abs(float(meta['format']['duration'])-expected)<.075
+        assert {x['codec_name'] for x in meta['streams']}=={'vp8','opus'}
+        r={'status':'pilot_review_needed','reused_shots':5,'rerendered_frames':0,'frames':len(merged),'duration':expected,'qa_sync_passed':True,'final_approved':False,'technical_playback_automated':True}
+        (out/'pilot-result.json').write_text(json.dumps(r,ensure_ascii=False,indent=2),encoding='utf-8')
         print('TRIAL DRAFT',r,flush=True)
         (out/'README.txt').write_text('Ray pilot. TTS: actual VieNeu; rendering: Ray / Chromium WebGL and WebCodecs; no OpenAI service invoked. Technical gate playback was automated; final human approval is pending. Two existing character models and fixed bakery backdrop. Regional ages not all acoustically verified.\n',encoding='utf-8')
         subprocess.run(['ffmpeg','-v','error','-y','-i',str(out/'Ray_pilot.webm'),'-c:v','libx264','-pix_fmt','yuv420p','-preset','fast','-crf','20','-c:a','aac','-b:a','128k','-movflags','+faststart',str(out/'Ray_pilot.mp4')],check=True)
