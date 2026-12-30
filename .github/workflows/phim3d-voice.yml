@@ -1,6 +1,9 @@
 name: Phim 3D - Tao giong
-run-name: "ray3d voice ${{ inputs.job_id }}"
+run-name: "ray3d voice ${{ inputs.job_id || 'smoke' }}"
 on:
+  push:
+    branches: [main]
+    paths: ['phim3d_voice/synthesize.py']
   workflow_dispatch:
     inputs:
       job_id:
@@ -40,10 +43,11 @@ jobs:
       - name: Tao audio tung canh
         env:
           JOB: ${{ inputs.job }}
+          RAY_SMOKE: ${{ github.event_name == 'push' }}
         run: ~/venv/bin/python phim3d_voice/synthesize.py
       - uses: actions/upload-artifact@v4
         with:
-          name: ray3d-voice-${{ inputs.job_id }}
+          name: ray3d-voice-${{ inputs.job_id || 'smoke' }}
           path: ray3d_voice_out/
           retention-days: 3
           compression-level: 0

@@ -1,20 +1,27 @@
-# Ray Phim 3D — 0.2.0
+# Ray Phim 3D — 0.4
+Independent /phim-3d workflow, no changes to other Ray production pages or the approved V6.6 phone asset.
 
-Independent `/phim-3d` workspace. Only files under `web/src/phim3d/` changed from V0.1. Legacy Worker routes, navigation, AI services and render jobs are not changed.
+## Production gates
+Based on the four core skills in [Cẩm nang xây dựng xưởng phim Agentic AI](https://docs.google.com/document/d/1k1-bA_412YilVTG-Q-X6O6Y_gVosOiDi/edit?usp=sharing). Manual approval gates are Ray's adaptation, not a verbatim checklist from the document.
+1. Script/audio: load or generate actual audio, listen, lock duration and dialogue per shot.
+2. Direction: approve shot specification (actor, staging, motion, camera, frame count).
+3. Render separately: play the individual result, approve/reject; history, failure notes, and restore; changing a shot invalidates only relevant approvals. Cached encoded video packets in IndexedDB.
+4. Post: optional approved first-minute pilot, assemble approved packet streams without rerendering video, encode synced final narration and export WebM/SRT after user watches and approves. Metadata for SFX cue only; music/SFX mixing not implemented.
+Channel DNA and series bible, project mode (trial/production independent local records), JSON contracts master_script, production_blueprint, media_assets, export_result, project_manifest. Browser storage is local to this browser; JSON export is metadata, not the video/audio cache.
 
-## Library
-- Quaternius Universal Animation Library 1 and 2 Standard RM; 84 action clips excluding A-pose references (CC0 1.0), with 20 new original binary clips + approved original V6.6 phone.
-- 12 new standalone action profiles marked technical-ready for both existing Ray chef and V6.1 customer. The approved phone is chef-only, unchanged. Eight more clips are direct 3D previews only. 63 raw source clips are indexed but not bundled. Nine selected CMU items and a separate 2,548-entry CMU source index are search-only; no claim of retarget or commercial raw redistribution.
-- Source tracks preserved exactly as raw glTF Float32 data; deduplicated without numerical modification, gzip-packed with SHA-256. All 195 source transform channels decoded; direction mapping uses source skeleton and unchanged fixed Ray limb lengths. Carry preview layers source normal walking lower body & torso and original carry arm motion; box preview only, no invented hand poses. Chair prop is static during each sitting shot. Named source walking defaults CMU 07_12 and 82_08 are still in index pending BVH retarget / visual review.
-- New technical QA sampled 30 fps, for each motion/character pair, checks source interpolant values, source channel counts, geometry length lock, finite positions and sampled wrist/forearm/head/torso distances. This does not prove full collision/contact or foot locking. New motions need Ray's final visual approval; preview-only motions cannot be exported by ordinary scene workflow.
+## Casting
+25 existing VieNeu presets grouped by voice region and gender. Main voices reserved before support casting; support cannot reuse a lead, even on manual selection. Default project region shown in UI; explicit exceptions require a reason. Exact age label prioritized, no known-age mismatch auto-selected. An unclassified adult candidate requires audition; child/elder without matching classified voice requires manual selection/classification. Voice age labels from Kể chuyện are casting hints, not actual speaker age. New clones require user-confirmed profile. Server validates v4 cast/voice/region/gender policy; v3 endpoint kept for compatibility with previously loaded pages. Exact TTS name matching prevents fuzzy substitution.
+Example:
+    BỐI CẢNH: làng quê miền Bắc
+    VAI: Lan = nữ, 25 tuổi, vai chính, giọng Ngọc Huyền
+    VAI: Hà = nữ, 25 tuổi, vai phụ
+    VAI: Mai = nữ, 30 tuổi, vai phụ, giọng miền Nam, từ miền Nam ra miền Bắc
+    Lan: Xin chào.
+    Hà: Chào chị.
+    Mai: Chào mọi người.
 
-## Production
-- Choose one actor per shot; multiple named characters in a project with distinct voice recordings; no two-actor handshake or other contact pair yet.
-- Select a source clip and five camera presets, preview on either character, assign a usable clip to selected scene. Actual source root travel for normal and formal walks; previews play in place.
-- Voice recordings are stored only on the current browser's IndexedDB if available. Name/delete voices; voice length determines shot length. Project metadata in existing localStorage key. Nothing is uploaded.
-- Deterministic 960x540 WebM rendering/Opus using WebCodecs, compatible Chrome/Edge. All four JSON manifest contracts preserved. No old Ray production API called.
+## Motion library (unchanged)
+Quaternius Universal Animation Library 1 and 2 Standard RM CC0; original glTF source tracks, 84 indexed clips, 20 bundled new originals plus V6.6 phone; CMU index search-only. Technical motion QA is not visual approval; preview-only actions cannot be exported. Only two existing character models, one actor per shot, and the existing bakery backdrop are supported. Region profiles affect casting, not automatic new 3D scenery or multi-character contact poses. Chrome/Edge with WebGL and WebCodecs recommended.
 
-Credits: Quaternius CC0 and Three.js MIT licenses included. CMU BVH metadata source: Carnegie Mellon Graphics Lab, conversion by Bruce Hahne (research/commercial use; do not resell raw data).
-
-### Rebuilding and extending
-Run `python tools/pack_source.py --quaternius-dir /path/to/licensed/Quaternius --cmu-index /path/to/CMU.csv --output /path/to/empty-staging`. This stages original source bytes and metadata, never overwrites QA or approves motions. Review each source motion, use `await RayMotion.audit(id, characterId)` in the 3D page, inspect multiple camera angles and motion continuity, then separately update the catalog QA status. Any change to an existing approved asset must use a new version; V6.6 phone poses were regression-tested pixel-identical after switching to a different character and motion.
+## Tests
+Run `node web/src/phim3d/tools/test-voice-policy.mjs` for casting guard regressions; separate browser testing used real WebCodecs VP8/Opus and a WAV fixture. The Phim 3D voice-only Actions workflow includes a generic three-region synthesis smoke test, independent of legacy workflows.
