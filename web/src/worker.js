@@ -7,6 +7,7 @@ import KT_PAGE from './kich_tinh.html';
 import AM_PAGE from './anime.html';
 import DT_PAGE from './doc_truyen.html';
 import SUA_CANH from './sua_canh.html';     // bảng sửa từng cảnh
+import { handleRay3D } from './phim3d/route.js';
 import CHUNG from './chung.html';           // thanh chuyển phần mềm, lưu vào Ảnh, xem phim trong trang: dùng chung cho mọi trang
 
 const WF = 'render.yml';
@@ -301,6 +302,8 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const p = url.pathname;
+    const ray3d = handleRay3D(req, CHUNG);
+    if (ray3d) return ray3d;
     if (p === '/' || p === '/index.html') {
       return trang(PAGE);
     }
