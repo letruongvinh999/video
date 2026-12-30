@@ -2,6 +2,7 @@
 import page from './index.html';
 import contracts from './contracts.js.html';
 import studio from './studio.js.html';
+import voiceCast from './voice-cast.js.html';
 import qa from './asset/qa.html';
 import motionEngine from './motion-engine.js.html';
 import motionCatalog from './motions/catalog.html';
@@ -43,7 +44,7 @@ export function handleRay3D(req,nav){
  }
  const path=p.slice('/phim-3d/assets/'.length);
  if(!p.startsWith('/phim-3d/assets/'))return new Response('Not found',{status:404});
- const raw={'v1/contracts.js':contracts,'v1/studio.js':studio,'v66/qa.json':qa,'v2/motion-engine.js':motionEngine,'v2/catalog.json':motionCatalog,'v2/cmu-index.json':cmuIndex};
+ const raw={'v1/contracts.js':contracts,'v1/studio.js':studio,'v3/voice-cast.js':voiceCast,'v66/qa.json':qa,'v2/motion-engine.js':motionEngine,'v2/catalog.json':motionCatalog,'v2/cmu-index.json':cmuIndex};
  if(Object.hasOwn(raw,path))return new Response(head?null:raw[path],{headers:{...headers,'content-type':path.endsWith('.json')?'application/json; charset=utf-8':'application/javascript; charset=utf-8'}});
  if(path.startsWith('v2/motion/')&&path.endsWith('.bin')){
   const id=path.slice('v2/motion/'.length,-4);

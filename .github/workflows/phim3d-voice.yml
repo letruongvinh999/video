@@ -1,0 +1,50 @@
+name: Phim 3D - Tao giong
+run-name: "ray3d voice ${{ inputs.job_id }}"
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: Ray3D voice job
+        required: true
+      job:
+        description: JSON lines and selected VieNeu voices
+        required: true
+permissions:
+  contents: read
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        id: venv
+        with:
+          path: ~/venv
+          key: venv-${{ runner.os }}-py312-${{ hashFiles('requirements.txt') }}-v1
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            ~/.cache/vieneu
+          key: vieneu-models-v1
+      - name: Cai thu vien cu cua Ve tay
+        if: steps.venv.outputs.cache-hit != 'true'
+        run: |
+          python -m venv ~/venv
+          ~/venv/bin/pip install -r requirements.txt
+          ~/venv/bin/pip install vieneu==3.8.7 tokenizers==0.22.2 huggingface-hub==1.33.0 --extra-index-url https://download.pytorch.org/whl/cpu
+      - name: Tao audio tung canh
+        env:
+          JOB: ${{ inputs.job }}
+        run: ~/venv/bin/python phim3d_voice/synthesize.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ray3d-voice-${{ inputs.job_id }}
+          path: ray3d_voice_out/
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
