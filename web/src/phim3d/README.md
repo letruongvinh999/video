@@ -1,18 +1,17 @@
-# Ray Phim 3D — 0.1.0
-Independent route `/phim-3d`; all data is local to the browser, no Cloudflare secrets, GitHub render jobs, external APIs, or legacy workspaces are used. Legacy routing remains unchanged; shared nav adds one link and fits seven mobile links. The new page loads only the shared visual shell, not legacy scripts.
+# Ray Phim 3D — 0.2.0
 
-## Supported prototype
-- Locked original Ray V6.1 character rendered by the Ray-approved V6.6 engine, bakery setting and original source-based phone gesture. All five original JS resources are gzip-packed and split into text-imported assets for the existing Wrangler configuration. They decompress to byte-identical source.
-- One approved character, one phone loop already in the raised position, three camera presets. No invented walk, pickup, put-down, handshake, multi-actor scene or lip-sync.
-- Script lines become shots; each can use an uploaded real voice file. The file content hash is the voice ID; reupload the same file after refresh to reconnect it. Voice duration sets the shot duration. Voice files stay in memory; project metadata is saved locally under `ray.phim3d.v1.project`. No server storage.
-- Live 3D preview and deterministic 960x540 WebM output with audio using WebCodecs VP8/Opus in compatible browsers (Chrome/Edge). Encoding speed depends on browser/device; keep the tab active. No cloud job; prototype limited to 50 shots, 10 minutes, 120 seconds per shot.
-- Four separate JSON export contracts: master_script, production_blueprint, media_assets, export_result. Export JSON is a manifest, not an archive of the user voice files.
+Independent `/phim-3d` workspace. Only files under `web/src/phim3d/` changed from V0.1. Legacy Worker routes, navigation, AI services and render jobs are not changed.
 
-## Gate for new assets
-Only allow a character-motion pair after it has its source license and versioned source data, geometry lock and retarget verification, visual review and user approval. Do not edit V6.6 assets in place or enable speculative poses. Test both hands, proportion locks, wrist orientation, object attachment, occlusion, foot contact and continuity as applicable. Existing phone QA is a sampled 90-frame head/phone clearance check with source right wrist/finger rotations; it is not a complete collision audit or universal motion guarantee. New movements require their own QA and approval before adding to the catalog.
+## Library
+- Quaternius Universal Animation Library 1 and 2 Standard RM; 84 action clips excluding A-pose references (CC0 1.0), with 20 new original binary clips + approved original V6.6 phone.
+- 12 new standalone action profiles marked technical-ready for both existing Ray chef and V6.1 customer. The approved phone is chef-only, unchanged. Eight more clips are direct 3D previews only. 63 raw source clips are indexed but not bundled. Nine selected CMU items and a separate 2,548-entry CMU source index are search-only; no claim of retarget or commercial raw redistribution.
+- Source tracks preserved exactly as raw glTF Float32 data; deduplicated without numerical modification, gzip-packed with SHA-256. All 195 source transform channels decoded; direction mapping uses source skeleton and unchanged fixed Ray limb lengths. Carry preview layers source normal walking lower body & torso and original carry arm motion; box preview only, no invented hand poses. Chair prop is static during each sitting shot. Named source walking defaults CMU 07_12 and 82_08 are still in index pending BVH retarget / visual review.
+- New technical QA sampled 30 fps, for each motion/character pair, checks source interpolant values, source channel counts, geometry length lock, finite positions and sampled wrist/forearm/head/torso distances. This does not prove full collision/contact or foot locking. New motions need Ray's final visual approval; preview-only motions cannot be exported by ordinary scene workflow.
 
-## Credits
-Quaternius UAL1/UAL2 CC0 1.0 (phone and idle motion). Three.js MIT; see included licenses.
+## Production
+- Choose one actor per shot; multiple named characters in a project with distinct voice recordings; no two-actor handshake or other contact pair yet.
+- Select a source clip and five camera presets, preview on either character, assign a usable clip to selected scene. Actual source root travel for normal and formal walks; previews play in place.
+- Voice recordings are stored only on the current browser's IndexedDB if available. Name/delete voices; voice length determines shot length. Project metadata in existing localStorage key. Nothing is uploaded.
+- Deterministic 960x540 WebM rendering/Opus using WebCodecs, compatible Chrome/Edge. All four JSON manifest contracts preserved. No old Ray production API called.
 
-## Future phases
-Separate character/motion/background catalogs with audited rig mappings, a voice provider connected only to Phim 3D, multi-actor scene timeline, proper action transitions and server-side offline high-quality rendering. No reuse of old production queues without explicit design and testing.
+Credits: Quaternius CC0 and Three.js MIT licenses included. CMU BVH metadata source: Carnegie Mellon Graphics Lab, conversion by Bruce Hahne (research/commercial use; do not resell raw data).

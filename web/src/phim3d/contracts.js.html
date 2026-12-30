@@ -1,7 +1,12 @@
 (function(root){
 'use strict';
-const VERSION='ray3d-0.1.0', MODEL='chef-v66', MOTION='idle-talking-phone-v66', SET='bakery-v66';
-const ANGLES={medium:{angle:.90,close:false,label:'Toàn thân – góc 3/4'},close:{angle:.90,close:true,label:'Cận cảnh – bên cầm điện thoại'},side:{angle:1.35,close:false,label:'Toàn thân – góc nghiêng'}};
+const VERSION='ray3d-0.2.0', MODEL='chef-v66', MOTION='idle-talking-phone-v66', SET='bakery-v66';
+const CHARACTERS={'chef-v66':{label:'Đầu bếp V6.6',status:'approved'},'customer-v61':{label:'Khách hàng V6.1',status:'ready'}};
+const ANGLES={medium:{angle:.90,close:false,label:'Toàn thân – góc 3/4'},close:{angle:.90,close:true,label:'Cận cảnh'},side:{angle:1.35,close:false,label:'Toàn thân – góc nghiêng'},front:{angle:1.57,close:false,label:'Chính diện'},rear:{angle:3.65,close:false,label:'Phía sau'}};
+let catalog={clips:[]};
+function setCatalog(value){catalog=value}
+function motion(id){return catalog.clips.find(x=>x.id===id)}
+function usable(id,model=MODEL){if(id===MOTION)return model===MODEL;const m=motion(id);return !!(m?.status==='ready'&&m?.qa?.[model]?.passed&&CHARACTERS[model])}
 function uid(){return globalThis.crypto?.randomUUID?.()||Math.random().toString(36).slice(2)}
 function scene(text='',camera='medium'){return {id:uid(),text,character:MODEL,motion:MOTION,set:SET,camera,seconds:4,voiceId:null}}
 function splitScript(text){return text.split(/\n+/).map(s=>s.trim()).filter(Boolean).slice(0,50).map((s,i)=>scene(s,i%2?'close':'medium'))}
@@ -10,27 +15,29 @@ function blueprint(project,voices,qa){
  const errors=[],shots=[];let time=0;
  if(!project.scenes?.length)errors.push('Chưa có cảnh.');
  if(project.scenes?.length>50)errors.push('Tối đa 50 cảnh.');
- if(!qa||!qa.design?.geometry_definition_identical||qa.motion?.rightWristAndFingersSourceExact!==true||qa.motion?.frameSamples<90||qa.motion?.minPhoneClearance<1)errors.push('Không xác minh được khóa thiết kế và dữ liệu chuyển động.');
+ if(!qa||!qa.design?.geometry_definition_identical||qa.motion?.rightWristAndFingersSourceExact!==true||qa.motion?.frameSamples<90||qa.motion?.minPhoneClearance<1)errors.push('Không xác minh được khóa thiết kế.');
  for(const [i,s] of (project.scenes||[]).entries()){
-   if(s.character!==MODEL||s.motion!==MOTION||s.set!==SET||!ANGLES[s.camera])errors.push('Cảnh '+(i+1)+': có tài sản chưa được duyệt.');
-   let v=s.voiceId?voices[s.voiceId]:null;
-   if(s.voiceId&&!v)errors.push('Cảnh '+(i+1)+': cần nạp lại tệp giọng.');
+   const actor=s.character||MODEL,m=motion(s.motion);
+   if(!usable(s.motion,actor)||s.set!==SET||!ANGLES[s.camera])errors.push('Cảnh '+(i+1)+': cử chỉ hoặc nhân vật chưa đạt kiểm tra.');
+   let v=s.voiceId?voices[s.voiceId]:null;if(s.voiceId&&!v)errors.push('Cảnh '+(i+1)+': cần nạp lại tệp giọng.');
    const seconds=v?Math.max(.5,v.duration):normalize(s.seconds);
-   if(!Number.isFinite(seconds)||seconds>120)errors.push('Cảnh '+(i+1)+': thời lượng không hợp lệ hoặc quá 120 giây.');
-   shots.push({id:s.id,index:i+1,actor:s.character,motion:s.motion,set:s.set,camera:s.camera,start:time,end:time+seconds,duration:seconds,voice:s.voiceId||null,text:s.text});time+=seconds;
+   if(!Number.isFinite(seconds)||seconds>120)errors.push('Cảnh '+(i+1)+': thời lượng không hợp lệ.');
+   if(m?.maxSeconds&&seconds>m.maxSeconds+.001)errors.push('Cảnh '+(i+1)+': '+m.label+' tối đa '+m.maxSeconds+' giây trong tiệm bánh.');
+   if(m&&!m.loop&&m.id!==MOTION&&seconds>m.duration+0.051&&m.status==='ready')errors.push('Cảnh '+(i+1)+': cử chỉ một lần có thời lượng '+m.duration.toFixed(2)+'s; không tự lặp hoặc kéo dài.');
+   shots.push({id:s.id,index:i+1,actor,motion:s.motion,set:s.set,camera:s.camera,start:time,end:time+seconds,duration:seconds,voice:s.voiceId||null,text:s.text});time+=seconds;
  }
  if(time>600)errors.push('Bản thử nghiệm giới hạn phim 10 phút.');
  return {schema:'production_blueprint.v1',version:VERSION,shots,totalDuration:time,errors,approved:!errors.length};
 }
 function manifest(project,voices,qa,exportResult=null){
- const plan=blueprint(project,voices,qa);
+ const plan=blueprint(project,voices,qa),actors=[...new Set(project.scenes.map(s=>s.character||MODEL))];
  return {
- 'master_script.json':{schema:'master_script.v1',version:VERSION,title:project.title,cast:[{role:'main',name:project.actorName||'Đầu bếp',character:MODEL}],scenes:project.scenes.map(s=>({id:s.id,text:s.text,voiceId:s.voiceId,seconds:s.seconds}))},
+ 'master_script.json':{schema:'master_script.v1',version:VERSION,title:project.title,cast:actors.map(id=>({role:id===MODEL?'main':'support',name:id===MODEL?(project.actorName||'Đầu bếp'):(project.customerName||'Khách hàng'),character:id})),scenes:project.scenes.map(s=>({id:s.id,text:s.text,character:s.character||MODEL,motion:s.motion,voiceId:s.voiceId,seconds:s.seconds}))},
  'production_blueprint.json':plan,
- 'media_assets.json':{schema:'media_assets.v1',version:VERSION,character:MODEL,motion:MOTION,set:SET,source:'Quaternius UAL2 Idle_TalkingPhone_Loop + UAL1 Idle_Loop',approval:'V6.6 approved by Ray',qa,voices:Object.entries(voices).map(([id,v])=>({id,name:v.name,file:v.filename,duration:v.duration}))},
+ 'media_assets.json':{schema:'media_assets.v1',version:VERSION,characters:actors,motions:[...new Set(project.scenes.map(s=>s.motion))].map(id=>motion(id)||{id}),set:SET,qa,voices:Object.entries(voices).map(([id,v])=>({id,name:v.name,file:v.filename,duration:v.duration}))},
  'export_result.json':{schema:'export_result.v1',version:VERSION,status:exportResult?'complete':'not_exported',...exportResult}
  };
 }
-const api={VERSION,MODEL,MOTION,SET,ANGLES,scene,splitScript,normalize,blueprint,manifest};
+const api={VERSION,MODEL,MOTION,SET,CHARACTERS,ANGLES,scene,splitScript,normalize,blueprint,manifest,setCatalog,motion,usable};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Ray3D=api;
 })(globalThis);
