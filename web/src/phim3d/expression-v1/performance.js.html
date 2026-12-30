@@ -1,0 +1,90 @@
+// Original Ray V6.6 expression layer trial. Source skeletal tracks are unchanged.
+// Only non-contact hand mesh dimensions, facial meshes and motion selection are changed.
+(function(){
+'use strict';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=x=>x*x*(3-2*x);
+const moods={
+ neutral:{eye:1,brow:0,tilt:0,curve:0},
+ friendly:{eye:1,brow:.022,tilt:0,curve:1},
+ happy:{eye:.76,brow:.052,tilt:.09,curve:1},
+ surprised:{eye:1.28,brow:.092,tilt:.025,curve:0,round:1},
+ worried:{eye:.88,brow:.025,tilt:-.22,curve:-.75},
+ sad:{eye:.63,brow:-.01,tilt:-.25,curve:-1},
+ tired:{eye:.48,brow:-.037,tilt:-.06,curve:-.35},
+ annoyed:{eye:.67,brow:-.047,tilt:.20,curve:-.65},
+ thoughtful:{eye:.78,brow:.012,tilt:-.10,curve:0},
+ listening:{eye:1,brow:0,tilt:0,curve:0}
+};
+const instances=new WeakMap(),audioCache=new WeakMap();
+function face(actor){
+ if(instances.has(actor))return instances.get(actor);
+ const h=actor.head,closed={};
+ for(const [name,y] of [['smile',-.031],['flat',0],['frown',.032]]){
+   closed[name]=line(h,0xffe9cc,.018,[[.758,-.254,-.102],[.771,-.254+y,0],[.758,-.254,.102]]);closed[name].visible=false;
+ }
+ const rim=ball(h,0xffe9cc,.761,-.267,0,.032,.055,.10);
+ const cavity=ball(h,0x291c24,.787,-.270,0,.014,.043,.080);
+ const eyeArcs=actor.eyes.map(e=>{let o=line(e.parent,0xffe9cc,.017,[[.805,-.055,-.065],[.813,-.014,0],[.805,-.055,.065]]);o.visible=false;return o});
+ const brows=actor.eyes.map(e=>e.parent.children.find(o=>o!==e&&!eyeArcs.includes(o)&&o.isMesh));
+ const orig=actor.eyes.map(e=>e.scale.clone());
+ const b0=brows.map(b=>({y:b.position.y,rot:b.rotation.x}));
+ const f={closed,rim,cavity,eyeArcs,brows,orig,b0,smileVisible:actor.smile.visible,mouthVisible:actor.mouth.visible};
+ instances.set(actor,f);return f;
+}
+function features(buffer){
+ if(!buffer)return null;if(audioCache.has(buffer))return audioCache.get(buffer);
+ const pcm=buffer.getChannelData(0),rate=buffer.sampleRate,step=.02,n=Math.ceil(buffer.duration/step),rms=[],flux=[];
+ for(let i=0;i<n;i++){let a=Math.max(0,Math.floor((i*step-.014)*rate)),b=Math.min(pcm.length,Math.floor((i*step+.014)*rate)),e=0,d=0,prev=pcm[a]||0;for(let j=a;j<b;j++){const v=pcm[j];e+=v*v;d+=(v-prev)*(v-prev);prev=v}rms.push(Math.sqrt(e/Math.max(1,b-a)));flux.push(Math.sqrt(d/(e+1e-7)))}
+ const sorted=rms.slice().sort((a,b)=>a-b),peak=Math.max(.007,sorted[Math.floor(.90*sorted.length)]||.007);
+ const env=rms.map((v,i)=>{const s=(v*2+(rms[i-1]||v)+(rms[i+1]||v))/4;return clamp((s-peak*.06)/(peak*.85),0,1)});
+ const out={step,env,flux,seconds:buffer.duration};audioCache.set(buffer,out);return out;
+}
+function mouthAt(buffer,t){
+ const f=features(buffer);if(!f||t<0||t>=f.seconds)return {open:0,round:0};
+ const i=clamp(Math.floor(t/f.step),0,f.env.length-1),a=clamp(t/f.step-i,0,1),val=(x)=>x[i]*(1-a)+(x[Math.min(i+1,x.length-1)]||0)*a;
+ const energy=val(f.env),texture=val(f.flux);
+ // Energy tracks actual syllables and pauses; spectral roughness is only a shape hint, not phoneme recognition.
+ return {open:energy<.07?0:clamp(Math.pow(energy,.64),0,1),round:clamp((.23-texture)*4+.45,0,1)};
+}
+function blinkAt(t,offset=0){
+ const phase=(t+offset)%3.7,dist=Math.abs(phase-2.2);return dist<.095?1-smooth(dist/.095):0;
+}
+function reset(actor){
+ if(!instances.has(actor))return;const f=face(actor);
+ for(const o of Object.values(f.closed))o.visible=false;f.rim.visible=f.cavity.visible=false;
+ actor.smile.visible=f.smileVisible;actor.mouth.visible=f.mouthVisible;
+ actor.eyes.forEach((e,i)=>{e.visible=true;e.scale.copy(f.orig[i]);f.eyeArcs[i].visible=false;f.brows[i].position.y=f.b0[i].y;f.brows[i].rotation.x=f.b0[i].rot});
+}
+function applyFace(actor,t,buffer,mood='neutral',offset=0){
+ const f=face(actor),m=moods[mood]||moods.neutral,lip=mouthAt(buffer,t),b=blinkAt(t,offset);actor.smile.visible=false;actor.mouth.visible=false;
+ const closed=lip.open<.085;
+ for(const o of Object.values(f.closed))o.visible=false;
+ if(closed){f.closed[m.curve>.24?'smile':m.curve<-.24?'frown':'flat'].visible=true}
+ f.rim.visible=f.cavity.visible=!closed;
+ if(!closed){const o=lip.open,round=m.round||lip.round,wide=.072+.071*(1-round)+.020*o,height=.018+.091*o*(.66+.34*round);f.rim.scale.set(.032,height,wide);f.cavity.scale.set(.016,Math.max(.009,height-.015),Math.max(.026,wide-.018))}
+ actor.eyes.forEach((e,i)=>{const close=b>.67||(mood==='happy'&&lip.open>.66),s=close?.08:Math.max(.12,m.eye*(1-b));e.visible=!close||mood!=='happy';e.scale.set(f.orig[i].x,f.orig[i].y*s,f.orig[i].z*(mood==='surprised'?1.08:1));f.eyeArcs[i].visible=close&&mood==='happy';f.brows[i].position.y=f.b0[i].y+m.brow+(mood==='surprised'?.025*lip.open:0);f.brows[i].rotation.x=f.b0[i].rot+(i?1:-1)*m.tilt});
+ return lip;
+}
+function quietMotion(shot){
+ if(shot.motion==='ual1-idle-talking-loop')return 'ual1-idle-loop';
+ if(shot.motion==='ual1-sitting-talking-loop')return 'ual1-sitting-idle-loop';
+ return shot.motion;
+}
+async function prepare(shot){await RayMotion.prepare({...shot,motion:quietMotion(shot)})}
+function draw(shot,t,buffer=null){
+ const id=shot.actor||shot.character,actor=id==='customer-v61'?trialCustomer():A;
+ const contact=/phone|carry/.test(shot.motion);
+ for(const side of ['l','r'])handGroups[side].scale.setScalar(contact?1:1.30);
+ const a=Ray3D.ANGLES[shot.camera]||Ray3D.ANGLES.medium;
+ // Default speech is a source-backed idle, not a looping gesture.
+ RayMotion.drawShot({...shot,motion:quietMotion(shot)},t,a.angle,a.close,false);
+ const v=applyFace(actor,t,buffer,shot.emotion||'neutral',shot.index*.71||0);
+ renderer.render(scene,cam);
+ return v;
+}
+// The library's private customer is obtained from the actual visible model,
+// by exposing the two actors in the trial engine only (no replacement body).
+function trialCustomer(){return window.RayTrialActors.customer}
+function raw(shot,t,angle,close){for(const a of [A,trialCustomer()])reset(a);for(const side of ['l','r'])handGroups[side].scale.setScalar(1);RayMotion.drawShot(shot,t,angle,close,true)}
+window.RayPerformance={moods,mouthAt,features,prepare,draw,raw,reset,quietMotion};
+})();
