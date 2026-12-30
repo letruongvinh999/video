@@ -1,0 +1,174 @@
+// Ray motion library v2. This add-on uses the unchanged V6.6 scene, mesh factory,
+// original source skeleton and hand skin; phone renderer remains byte-identical.
+(function(){
+'use strict';
+const chef=A,customer=makeActor('customer'),cache=new Map(),pending=new Map();
+customer.root.visible=false;
+const models={'chef-v66':chef,'customer-v61':customer},oldDraw=window.draw;
+const seat=group(scene);seat.visible=false;
+// Separate scene prop; never modifies any actor joint.
+box(seat,0x805041,0,0,0,1.45,.16,1.48);
+for(const x of [-.58,.58])for(const z of [-.55,.55])box(seat,0x633b2f,x,-.52,z,.13,1.04,.13);
+for(const z of [-.57,.57])box(seat,0x633b2f,-.66,.56,z,.14,1.25,.14);
+box(seat,0x99644a,-.68,1.06,0,.16,.46,1.34);
+// The carry prop follows original wrist/palm position; it never drives hands.
+const parcel=group(scene);parcel.visible=false;
+box(parcel,0xe4b97d,0,0,0,.62,.48,.95);
+box(parcel,0xf4d29c,0,.23,0,.65,.10,.98);
+box(parcel,0xb7794a,0,.29,0,.09,.018,.99);
+const hex=buf=>Array.from(new Uint8Array(buf),v=>v.toString(16).padStart(2,'0')).join('');
+let catalog=null,active=null,sourceDirty=false;
+async function init(){
+ const r=await fetch('/phim-3d/assets/v2/catalog.json');if(!r.ok)throw Error('Không tải được kho cử chỉ');catalog=await r.json();return catalog;
+}
+const find=id=>catalog?.clips.find(x=>x.id===id);
+async function load(id){
+ if(id==='idle-talking-phone-v66')return null;
+ if(cache.has(id))return cache.get(id);
+ if(pending.has(id))return pending.get(id);
+ const entry=find(id);if(!entry?.data)throw Error('Chưa có dữ liệu dựng trực tiếp cho '+(entry?.label||id));
+ const task=(async()=>{
+ const r=await fetch('/phim-3d/assets/v2/motion/'+entry.data+'.bin');if(!r.ok)throw Error('Không tải được '+entry.label);
+ const b=await r.arrayBuffer();if(b.byteLength!==entry.bytes||hex(await crypto.subtle.digest('SHA-256',b))!==entry.sha256)throw Error('Dữ liệu nguồn không khớp mã kiểm tra.');
+ const n=new DataView(b).getUint32(0,true),m=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n))),start=4+n;
+ if(m.tracks.length!==195||new Set(m.tracks.map(a=>a[0]+':'+a[1])).size!==195||m.name!==entry.clip)throw Error('Thiếu kênh nguồn.');
+ const tracks=m.tracks.map(([i,path,to,vo,count])=>{
+  const size=path===1?4:3;if(!nodes[i]||to<0||vo<0||start+to+count*4>b.byteLength||start+vo+count*size*4>b.byteLength)throw Error('Kênh nguồn không hợp lệ.');
+  const time=new Float32Array(b,start+to,count),value=new Float32Array(b,start+vo,count*size),prop=['position','quaternion','scale'][path];
+  const tr=path===1?new T.QuaternionKeyframeTrack(nodes[i].name+'.'+prop,time,value):new T.VectorKeyframeTrack(nodes[i].name+'.'+prop,time,value);
+  return {i,path,prop,time,value,interpolant:tr.createInterpolant()};
+ });
+ const data={entry,tracks,duration:m.duration};
+ apply(data,0);data.firstRoot=pos('root');data.firstPelvis=pos('pelvis');data.legScale=(dim.thigh+dim.calf)/(pos('thigh_l').distanceTo(pos('calf_l'))+pos('calf_l').distanceTo(pos('foot_l')));
+ apply(data,data.duration);data.travel=pos('root').sub(data.firstRoot).applyQuaternion(M).multiplyScalar(data.legScale);data.travel.y=0;
+ cache.set(id,data);return data;
+ })();
+ pending.set(id,task);try{return await task}finally{pending.delete(id)}
+}
+function apply(data,t,filter=null){
+ sourceDirty=true;
+ for(const tr of data.tracks){
+  if(filter&&!filter(nodes[tr.i].name))continue;
+  nodes[tr.i][tr.prop].fromArray(tr.interpolant.evaluate(t));
+ }
+ root.updateMatrixWorld(true);
+}
+const isLower=n=>/^(root|pelvis|thigh_[lr]|calf_[lr]|foot_[lr]|ball_[lr]|ball_leaf_[lr])$/.test(n);
+function timeAt(data,t){return data.entry.loop?((t%data.duration)+data.duration)%data.duration:Math.max(0,Math.min(data.duration,t))}
+function activate(id){
+ const actor=models[id]||chef;
+ if(active!==actor){
+  chef.root.visible=actor===chef;customer.root.visible=actor===customer;
+  for(const side of ['l','r'])actor.root.add(handGroups[side]);active=actor;
+ }
+ return actor;
+}
+function footLow(foot){
+ let lowest=Infinity;
+ // Exact ellipsoid support (two original shoe meshes) under world foot rotation.
+ const q=foot.quaternion;
+ for(const child of foot.children.filter(o=>o.isMesh)){
+  const c=child.position.clone().applyQuaternion(q).add(foot.position);
+  const localUp=V(0,1,0).applyQuaternion(q.clone().invert());
+  const r=Math.hypot(localUp.x*child.scale.x,localUp.y*child.scale.y,localUp.z*child.scale.z);
+  lowest=Math.min(lowest,c.y-r);
+ }
+ return lowest;
+}
+function sourcePose(actor,data,t,{inPlace=false,seconds=4,hands=true}={}){
+ const local=timeAt(data,t);apply(data,local);
+ let moveData=data;
+ // Exact source-based layering: normal walk legs + original carrying upper body.
+ // No wrist or elbow target solving. Source upper-body timing is phase-matched.
+ if(data.entry.clip==='Walk_Carry_Loop'){
+  const walk=cache.get('ual1-walk-loop');
+  if(walk){const wt=timeAt(walk,t);apply(data,wt/walk.duration*data.duration);apply(walk,wt,n=>isLower(n)||/^spine_|^neck_|^Head$/.test(n));moveData=walk}
+ }
+ const cyc=moveData.entry.loop?Math.floor(Math.max(0,t)/moveData.duration):0;
+ const sourceRoot=pos('root'),sourcePelvis=pos('pelvis');
+ const actualTravel=sourceRoot.clone().sub(moveData.firstRoot).applyQuaternion(M).multiplyScalar(moveData.legScale).addScaledVector(moveData.travel,cyc);actualTravel.y=0;
+ if(inPlace)actualTravel.set(0,0,0);
+ else{
+  // Frame the path from its middle. Real root displacement, not a fixed-speed synthetic walk.
+  const full=moveData.travel.clone().multiplyScalar(moveData.entry.loop?seconds/moveData.duration:Math.min(1,seconds/moveData.duration));
+  actualTravel.addScaledVector(full,-.5);
+ }
+ const sway=sourcePelvis.clone().sub(sourceRoot).sub(moveData.firstPelvis.clone().sub(moveData.firstRoot)).applyQuaternion(M).multiplyScalar(moveData.legScale);
+ actor.root.position.set(0,0,0);actor.body.position.set(sway.x,dim.hipY,sway.z);
+ actor.body.quaternion.copy(delta('spine_03'));
+ actor.head.quaternion.copy(actor.body.quaternion.clone().invert().multiply(delta('Head')));
+ actor.root.updateMatrixWorld(true);
+ let floorY=Infinity,measure={arms:[],legs:[],headClearance:Infinity,torsoClearance:Infinity,finite:true};
+ const pelvis=delta('pelvis');
+ for(let i=0;i<2;i++){
+  const side=i?'r':'l',sg=i?1:-1,L=actor.legs[i],U=actor.arms[i];
+  const H=V(0,0,sg*dim.hipWidth).applyQuaternion(pelvis).add(actor.body.position),
+   K=H.clone().addScaledVector(direction('thigh_'+side,'calf_'+side),dim.thigh),
+   F=K.clone().addScaledVector(direction('calf_'+side,'foot_'+side),dim.calf);
+  link(L.thigh,H,K);L.knee.position.copy(K);link(L.leg,K,F);L.heel.position.copy(F);L.foot.position.copy(F);L.foot.quaternion.copy(delta('foot_'+side));
+  floorY=Math.min(floorY,footLow(L.foot));L.shadow.position.set(F.x+.06,.014,F.z);
+  const S=actor.body.localToWorld(V(dim.shoulder[0],dim.shoulder[1],sg*dim.shoulder[2])),E=S.clone().addScaledVector(direction('upperarm_'+side,'lowerarm_'+side),dim.armUpper),W=E.clone().addScaledVector(direction('lowerarm_'+side,'hand_'+side),dim.armFore);
+  U.cap.position.copy(S);U.elbow.position.copy(E);const edge=S.clone().lerp(E,.674);link(U.sleeve,S,edge);link(U.trim,S.clone().lerp(E,.618),S.clone().lerp(E,.652));link(U.upper,edge,E);link(U.fore,E,W);U.h.position.copy(W);U.h.quaternion.copy(M.clone().multiply(quat('hand_'+side)).multiply(srcHandToOld));U.h.visible=false;
+  if(hands)animateHand(side,W);
+  measure.arms.push([S.distanceTo(E),E.distanceTo(W)]);measure.legs.push([H.distanceTo(K),K.distanceTo(F)]);
+  // Samples at wrist and forearm midpoints check obvious body penetrations; not a physics simulation.
+  for(const pt of [W,E.clone().lerp(W,.5),E.clone()]){
+   const v=actor.head.worldToLocal(pt.clone());measure.headClearance=Math.min(measure.headClearance,Math.hypot(v.x/.803,v.y/.801,v.z/.8));
+  }
+  const wrist=actor.body.worldToLocal(W.clone());if(wrist.y>-.20&&wrist.y<1.30)measure.torsoClearance=Math.min(measure.torsoClearance,Math.hypot(wrist.x/.45,wrist.z/.53));
+ }
+ actor.root.position.set(actualTravel.x,-floorY,actualTravel.z);actor.root.updateMatrixWorld(true);
+ measure.finite=[floorY,actualTravel.x,actualTravel.z,measure.headClearance,...measure.arms.flat(),...measure.legs.flat()].every(Number.isFinite);
+ measure.root=actor.root.position.toArray();
+ return measure;
+}
+function renderCamera(actor,angle,close){
+ const focus=V(actor.root.position.x,close?Math.max(2.1,actor.root.position.y+3.72):Math.max(1.6,actor.root.position.y+2.44),actor.root.position.z);
+ // V6.6 focal height used for standing. Lower focus follows seated poses.
+ const d=close?6.30:10.9;cam.position.copy(focus).add(V(d*sin(angle),d*.085,d*cos(angle)));cam.lookAt(focus);
+ for(const w of walls)w.visible=(cam.position.x-focus.x)*w.position.x+(cam.position.z-focus.z)*w.position.z<70;
+ renderer.render(scene,cam);
+}
+async function prepare(shot){if(shot.motion==='idle-talking-phone-v66')return;if(shot.motion==='ual2-walk-carry-loop')await load('ual1-walk-loop');await load(shot.motion)}
+function drawShot(shot,t,angle=.90,close=false,preview=false){
+ const id=shot.motion,actor=activate(shot.actor||shot.character||'chef-v66');seat.visible=false;parcel.visible=false;phone.visible=false;
+ if(id==='idle-talking-phone-v66'){
+  activate('chef-v66');phone.visible=true;
+  // Three.js PropertyMixer caches its last output. Rebind after another source
+  // touched the skeleton, so the V6.6 phone clip restores every source channel.
+  if(sourceDirty){mixer.stopAllAction();mixer.uncacheClip(clip);mixer.clipAction(clip).play();sourceDirty=false}
+  oldDraw(t,angle,close);return;
+ }
+ const data=cache.get(id);if(!data)throw Error('Cử chỉ chưa được nạp vào bộ nhớ.');
+ // Sitting chair is placed once at the source's seated pose, not dragged along with actor.
+ if(data.entry.clip.startsWith('Sitting_')){
+  const at=data.entry.clip==='Sitting_Enter'?data.duration:0;
+  sourcePose(actor,data,at,{inPlace:true,hands:false});
+  const hip=actor.body.getWorldPosition(V());seat.position.set(hip.x-.28,hip.y-.32,hip.z);seat.visible=true;
+ }
+ sourcePose(actor,data,t,{inPlace:preview||!data.entry.travel,seconds:shot.duration||shot.seconds||4});
+ if(data.entry.clip==='Walk_Carry_Loop'){
+  const l=actor.arms[0].h.getWorldPosition(V()),r=actor.arms[1].h.getWorldPosition(V()),mid=l.clone().lerp(r,.5);parcel.position.copy(mid).add(V(.24,.19,0));parcel.visible=true;
+ }
+ renderCamera(actor,angle,close);
+}
+async function audit(id,model='chef-v66'){
+ const data=await load(id);if(!data)return null;
+ if(id==='ual2-walk-carry-loop')await load('ual1-walk-loop');
+ const actor=activate(model),count=Math.ceil(data.duration*30)+1;let maxError=0,head=Infinity,torso=Infinity,bad=0,travel=0;
+ for(let i=0;i<count;i++){
+  const t=Math.min(data.duration-1e-6,i/30),v=sourcePose(actor,data,t,{inPlace:false,seconds:data.duration,hands:false});
+  if(!v.finite)bad++;
+  for(const a of v.arms)maxError=Math.max(maxError,Math.abs(a[0]-dim.armUpper),Math.abs(a[1]-dim.armFore));
+  for(const a of v.legs)maxError=Math.max(maxError,Math.abs(a[0]-dim.thigh),Math.abs(a[1]-dim.calf));
+  head=Math.min(head,v.headClearance);torso=Math.min(torso,v.torsoClearance);travel=Math.max(travel,Math.hypot(v.root[0],v.root[2]));
+ }
+ // Check the source interpolants against their original raw values at sampled keyframes.
+ let maxSourceError=0,curves=0;
+ for(const tr of data.tracks){const size=tr.path===1?4:3;for(const i of [0,Math.floor(tr.time.length/2),tr.time.length-1]){
+   const actual=tr.interpolant.evaluate(tr.time[i]);for(let j=0;j<size;j++)maxSourceError=Math.max(maxSourceError,Math.abs(actual[j]-tr.value[i*size+j]));
+  }curves++}
+ return {id,model,frames:count,channels:curves,maxSourceError,maxLimbError:maxError,minHeadClearance:head,minTorsoClearance:Number.isFinite(torso)?torso:null,invalidFrames:bad,rawTravel:data.travel.length(),sourceSHA256:data.entry.sourceSHA256};
+}
+window.RayMotion={init,load,prepare,drawShot,audit,find,models:Object.keys(models),get catalog(){return catalog}};
+})();

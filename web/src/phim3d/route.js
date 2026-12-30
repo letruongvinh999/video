@@ -3,6 +3,10 @@ import page from './index.html';
 import contracts from './contracts.js.html';
 import studio from './studio.js.html';
 import qa from './asset/qa.html';
+import motionEngine from './motion-engine.js.html';
+import motionCatalog from './motions/catalog.html';
+import cmuIndex from './motions/cmu-index.html';
+import {motionAssets} from './motions/asset-map.js';
 import three0 from './asset/three0.html';
 import three1 from './asset/three1.html';
 import three2 from './asset/three2.html';
@@ -39,8 +43,14 @@ export function handleRay3D(req,nav){
  }
  const path=p.slice('/phim-3d/assets/'.length);
  if(!p.startsWith('/phim-3d/assets/'))return new Response('Not found',{status:404});
- const raw={'v1/contracts.js':contracts,'v1/studio.js':studio,'v66/qa.json':qa};
+ const raw={'v1/contracts.js':contracts,'v1/studio.js':studio,'v66/qa.json':qa,'v2/motion-engine.js':motionEngine,'v2/catalog.json':motionCatalog,'v2/cmu-index.json':cmuIndex};
  if(Object.hasOwn(raw,path))return new Response(head?null:raw[path],{headers:{...headers,'content-type':path.endsWith('.json')?'application/json; charset=utf-8':'application/javascript; charset=utf-8'}});
+ if(path.startsWith('v2/motion/')&&path.endsWith('.bin')){
+  const id=path.slice('v2/motion/'.length,-4);
+  if(!Object.hasOwn(motionAssets,id))return new Response('Not found',{status:404});
+  const bytes=Uint8Array.from(atob(motionAssets[id]),c=>c.charCodeAt(0));
+  return new Response(head?null:new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')),{headers:{'content-type':'application/octet-stream','cache-control':'public, max-age=31536000, immutable','x-content-type-options':'nosniff'}});
+ }
  const [version,file,...rest]=path.split('/');
  const a=!rest.length&&Object.hasOwn(versions,version)&&Object.hasOwn(versions[version],file)?versions[version][file]:null;
  if(!a)return new Response('Not found',{status:404});
