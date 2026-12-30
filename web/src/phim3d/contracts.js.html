@@ -1,6 +1,6 @@
 (function(root){
 'use strict';
-const VERSION='ray3d-0.3.0', MODEL='chef-v66', MOTION='idle-talking-phone-v66', SET='bakery-v66';
+const VERSION='ray3d-0.4.0', MODEL='chef-v66', MOTION='idle-talking-phone-v66', SET='bakery-v66', FPS=20;
 const CHARACTERS={'chef-v66':{label:'Đầu bếp V6.6',status:'approved'},'customer-v61':{label:'Khách hàng V6.1',status:'ready'}};
 const ANGLES={medium:{angle:.90,close:false,label:'Toàn thân – góc 3/4'},close:{angle:.90,close:true,label:'Cận cảnh'},side:{angle:1.35,close:false,label:'Toàn thân – góc nghiêng'},front:{angle:1.57,close:false,label:'Chính diện'},rear:{angle:3.65,close:false,label:'Phía sau'}};
 let catalog={clips:[]};
@@ -11,33 +11,43 @@ function uid(){return globalThis.crypto?.randomUUID?.()||Math.random().toString(
 function scene(text='',camera='medium'){return {id:uid(),text,character:MODEL,motion:MOTION,set:SET,camera,seconds:4,voiceId:null}}
 function splitScript(text){return text.split(/\n+/).map(s=>s.trim()).filter(Boolean).slice(0,50).map((s,i)=>scene(s,i%2?'close':'medium'))}
 function normalize(s){return Math.max(.5,Math.min(120,Number(s)||4))}
+function duration(s,v){const actual=v?Math.max(.5,v.duration):normalize(s.seconds);return Math.ceil(actual*FPS-1e-8)/FPS}
 function blueprint(project,voices,qa){
- const errors=[],shots=[];let time=0;
- if(!project.scenes?.length)errors.push('Chưa có cảnh.');
- if(project.scenes?.length>50)errors.push('Tối đa 50 cảnh.');
- if(!qa||!qa.design?.geometry_definition_identical||qa.motion?.rightWristAndFingersSourceExact!==true||qa.motion?.frameSamples<90||qa.motion?.minPhoneClearance<1)errors.push('Không xác minh được khóa thiết kế.');
+ const errors=[],globalErrors=[],shots=[];let timeFrames=0;
+ if(!project.scenes?.length)globalErrors.push('Chưa có cảnh.');
+ if(project.scenes?.length>50)globalErrors.push('Tối đa 50 cảnh.');
+ const geometry=!!(qa&&qa.design?.geometry_definition_identical&&qa.motion?.rightWristAndFingersSourceExact===true&&qa.motion?.frameSamples>=90&&qa.motion?.minPhoneClearance>=1);
+ if(!geometry)globalErrors.push('Không xác minh được khóa thiết kế.');
  for(const [i,s] of (project.scenes||[]).entries()){
-   const actor=s.character||MODEL,m=motion(s.motion);
-   if(!usable(s.motion,actor)||s.set!==SET||!ANGLES[s.camera])errors.push('Cảnh '+(i+1)+': cử chỉ hoặc nhân vật chưa đạt kiểm tra.');
-   let v=s.voiceId?voices[s.voiceId]:null;if(s.voiceId&&!v)errors.push('Cảnh '+(i+1)+': cần nạp lại tệp giọng.');
-   const seconds=v?Math.max(.5,v.duration):normalize(s.seconds);
-   if(!Number.isFinite(seconds)||seconds>120)errors.push('Cảnh '+(i+1)+': thời lượng không hợp lệ.');
-   if(m?.maxSeconds&&seconds>m.maxSeconds+.001)errors.push('Cảnh '+(i+1)+': '+m.label+' tối đa '+m.maxSeconds+' giây trong tiệm bánh.');
-   if(m&&!m.loop&&m.id!==MOTION&&seconds>m.duration+0.051&&m.status==='ready')errors.push('Cảnh '+(i+1)+': cử chỉ một lần có thời lượng '+m.duration.toFixed(2)+'s; không tự lặp hoặc kéo dài.');
-   shots.push({id:s.id,index:i+1,actor,motion:s.motion,set:s.set,camera:s.camera,start:time,end:time+seconds,duration:seconds,voice:s.voiceId||null,castId:s.castId||null,speech:!!s.speech,text:s.text});time+=seconds;
+   const actor=s.character||MODEL,m=motion(s.motion),se=[];
+   if(!geometry)se.push('Chưa xác minh khóa thiết kế.');
+   if(!usable(s.motion,actor)||s.set!==SET||!ANGLES[s.camera])se.push('Cử chỉ hoặc nhân vật chưa đạt kiểm tra.');
+   const v=s.voiceId?voices[s.voiceId]:null;if(s.voiceId&&!v)se.push('Cần nạp lại tệp giọng.');
+   const seconds=duration(s,v),count=Math.round(seconds*FPS);
+   if(!Number.isFinite(seconds)||seconds>120)se.push('Thời lượng không hợp lệ.');
+   if(m?.maxSeconds&&seconds>m.maxSeconds+.051)se.push(m.label+' tối đa '+m.maxSeconds+' giây trong tiệm bánh.');
+   if(m&&!m.loop&&m.id!==MOTION&&seconds>m.duration+.051&&m.status==='ready')se.push('Cử chỉ một lần có thời lượng '+m.duration.toFixed(2)+'s; không tự lặp hoặc kéo dài.');
+   const start=timeFrames/FPS;timeFrames+=count;
+   shots.push({id:s.id,shot_id:s.id,beat_id:s.id,index:i+1,actor,motion:s.motion,set:s.set,camera:s.camera,start,end:timeFrames/FPS,duration:seconds,duration_sec:seconds,exact_audio_duration_sec:v?.duration??null,frame_count:count,fps:FPS,production_tool:'code_threejs',visual_spec:{subject:actor,motion:s.motion,camera_move:s.camera,lighting:'Ray bakery V6.6 fixed',set:s.set},voice:s.voiceId||null,castId:s.castId||null,speech:!!s.speech,text:s.text,errors:se});errors.push(...se.map(x=>'Cảnh '+(i+1)+': '+x));
  }
- if(time>600)errors.push('Bản thử nghiệm giới hạn phim 10 phút.');
- return {schema:'production_blueprint.v1',version:VERSION,shots,totalDuration:time,errors,approved:!errors.length};
+ if(timeFrames/FPS>600)globalErrors.push('Bản thử nghiệm giới hạn phim 10 phút.');
+ errors.unshift(...globalErrors);
+ return {schema:'production_blueprint.v2',version:VERSION,project_id:project.id,shots,totalDuration:timeFrames/FPS,errors,globalErrors,approved:!errors.length};
 }
-function manifest(project,voices,qa,exportResult=null){
- const plan=blueprint(project,voices,qa),actors=[...new Set(project.scenes.map(s=>s.character||MODEL))];
+function manifest(project,voices,qa,exportResult=null,reviewStates={}){
+ const plan=blueprint(project,voices,qa),actors=[...new Set(project.scenes.map(s=>s.character||MODEL))],rv=project.review||{};
+ const beats=project.scenes.map(s=>({beat_id:s.id,narration:s.speech?s.text:'',description:s.speech?'':s.text,cast_id:s.castId||null,voice_id:s.voiceId||null,audio_file:s.voiceId?'indexeddb:ray.phim3d.voices.v1/'+s.voiceId:null,exact_duration_sec:voices[s.voiceId]?.duration??null,shot_duration_sec:plan.shots.find(x=>x.id===s.id).duration,sfx_cue:s.sfxCue||'',audio_approved:!!reviewStates[s.id]?.audio}));
+ const rendered=plan.shots.map(sh=>{const r=rv.rendered?.[sh.id],st=reviewStates[sh.id];return {shot_id:sh.id,tool_used:'code_threejs',source_script_or_project:'Ray V6.6 locked engine + motion library',media_path:st?.rendered?'indexeddb:ray.phim3d.clips.v1/'+r.id:null,status:st?.approved?'approved':st?.rendered?'review_needed':'pending',frames:r?.frames||0,duration_sec:sh.duration,revision:r?.id||null}});
  return {
- 'master_script.json':{schema:'master_script.v1',version:VERSION,title:project.title,cast:project.cast||actors.map(id=>({role:id===MODEL?'main':'support',name:id===MODEL?(project.actorName||'Đầu bếp'):(project.customerName||'Khách hàng'),character:id})),scenes:project.scenes.map(s=>({id:s.id,text:s.text,castId:s.castId||null,speech:!!s.speech,character:s.character||MODEL,motion:s.motion,voiceId:s.voiceId,generatedVoice:s.generatedVoice||null,seconds:s.seconds}))},
- 'production_blueprint.json':plan,
- 'media_assets.json':{schema:'media_assets.v1',version:VERSION,characters:actors,motions:[...new Set(project.scenes.map(s=>s.motion))].map(id=>motion(id)||{id}),set:SET,qa,voices:Object.entries(voices).map(([id,v])=>({id,name:v.name,file:v.filename,duration:v.duration}))},
- 'export_result.json':{schema:'export_result.v1',version:VERSION,status:exportResult?'complete':'not_exported',...exportResult}
+ 'master_script.json':{schema:'master_script.v2',version:VERSION,project_id:project.id,title:project.title,global_style:project.channelDNA?.visualStyle,setting:project.setting,voice_region:project.voiceRegion,cast:project.cast,timeline_beats:beats,scenes:project.scenes},
+ 'production_blueprint.json':{...plan,shots:plan.shots.map(s=>({...s,blueprint_approved:!!reviewStates[s.id]?.blueprint}))},
+ 'media_assets.json':{schema:'media_assets.v2',version:VERSION,project_id:project.id,characters:actors,motions:[...new Set(project.scenes.map(s=>s.motion))].map(id=>motion(id)||{id}),set:SET,qa,rendered_shots:rendered,voices:Object.entries(voices).map(([id,v])=>({id,name:v.name,file:v.filename,duration:v.duration}))},
+ 'export_result.json':{schema:'export_result.v2',version:VERSION,project_id:project.id,status:exportResult?.final_approved?'complete':exportResult?'review_needed':'not_exported',post_tool:'ray_webm_mux',timeline_asset:'production_blueprint.json',subtitle_srt:exportResult?'subtitles.srt':null,final_video:exportResult?.filename||null,qa_sync_passed:!!exportResult?.qa_sync_passed,...exportResult},
+ 'channel_dna.json':{schema:'channel_dna.v1',...project.channelDNA,voice_region:project.voiceRegion},
+ 'series_bible.json':{schema:'series_bible.v1',...project.seriesBible,cast:project.cast,setting:project.setting,set:SET},
+ 'project_manifest.json':{schema:'project_manifest.v1',project_id:project.id,genre:'3d_animation',workspace:project.workspace||'production',tools_enabled:['code_threejs','ray_webm_mux','VieNeu'],resolution:[960,540],fps:FPS,pipeline_state:{script_audio:beats.length&&beats.every(b=>b.audio_approved)?'completed':'pending',director_blueprint:plan.shots.length&&plan.shots.every(s=>reviewStates[s.id]?.blueprint)?'completed':'pending',visual_asset:rendered.length&&rendered.every(s=>s.status==='approved')?'completed':'pending',post_finisher:exportResult?.final_approved?'completed':exportResult?'review_needed':'pending'},artifacts:['master_script.json','production_blueprint.json','media_assets.json','export_result.json','channel_dna.json','series_bible.json'],history:rv.history,failures:rv.failures}
  };
 }
-const api={VERSION,MODEL,MOTION,SET,CHARACTERS,ANGLES,scene,splitScript,normalize,blueprint,manifest,setCatalog,motion,usable};
+const api={VERSION,MODEL,MOTION,SET,FPS,CHARACTERS,ANGLES,scene,splitScript,normalize,duration,blueprint,manifest,setCatalog,motion,usable};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Ray3D=api;
 })(globalThis);
