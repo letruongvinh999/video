@@ -93,7 +93,7 @@ button.vang,button.on,.loai button[aria-pressed=true],button[aria-pressed=true]{
 @media(max-width:760px){
  body{padding-bottom:calc(72px + env(safe-area-inset-bottom))!important}
  #dayApp small{display:none}
- #dayApp{position:fixed;margin:0;inset:auto 0 0;z-index:50;display:grid;grid-template-columns:repeat(6,1fr);
+ #dayApp{position:fixed;margin:0;inset:auto 0 0;z-index:50;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));
    background:rgba(18,14,10,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
    border-top:1px solid var(--xv-line);
    padding:6px 4px calc(6px + env(safe-area-inset-bottom));
@@ -121,6 +121,7 @@ button.vang,button.on,.loai button[aria-pressed=true],button[aria-pressed=true]{
 <a href="/ke-chuyen"><svg viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="2.6"/><path d="M12 8.5v6M7 11.5h10M12 14.5l-4 6M12 14.5l4 6"/></svg><span>Kể chuyện</span><small>Phim người que</small></a>
 <a href="/"><svg viewBox="0 0 24 24"><path d="M4 20l1.2-4.5L16 4.7a1.8 1.8 0 0 1 2.6 0l.7.7a1.8 1.8 0 0 1 0 2.6L8.5 18.8zM14 7l3 3"/></svg><span>Vẽ tay</span><small>Giới thiệu trường</small></a>
 <a href="/phim-hay"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M10 9.2v5.6l4.8-2.8z"/></svg><span>Phim hay</span><small>Phim hoạt hình</small></a>
+<a href="/phim-3d"><svg viewBox="0 0 24 24"><path d="M12 2.5 21 7.5v9L12 22l-9-5.5v-9zM3 7.5l9 5 9-5M12 12.5V22"/></svg><span>Phim 3D</span><small>Xưởng phim 3D</small></a>
 <a href="/doc-truyen"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Đọc truyện</span><small>Voice 50 phút</small></a>
 </nav>
 <script>
