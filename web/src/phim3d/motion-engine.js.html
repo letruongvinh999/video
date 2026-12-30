@@ -17,7 +17,7 @@ box(parcel,0xe4b97d,0,0,0,.62,.48,.95);
 box(parcel,0xf4d29c,0,.23,0,.65,.10,.98);
 box(parcel,0xb7794a,0,.29,0,.09,.018,.99);
 const hex=buf=>Array.from(new Uint8Array(buf),v=>v.toString(16).padStart(2,'0')).join('');
-let catalog=null,active=null;
+let catalog=null,active=null,sourceDirty=false;
 async function init(){
  const r=await fetch('/phim-3d/assets/v2/catalog.json');if(!r.ok)throw Error('Không tải được kho cử chỉ');catalog=await r.json();return catalog;
 }
@@ -46,6 +46,7 @@ async function load(id){
  pending.set(id,task);try{return await task}finally{pending.delete(id)}
 }
 function apply(data,t,filter=null){
+ sourceDirty=true;
  for(const tr of data.tracks){
   if(filter&&!filter(nodes[tr.i].name))continue;
   nodes[tr.i][tr.prop].fromArray(tr.interpolant.evaluate(t));
@@ -132,7 +133,11 @@ async function prepare(shot){if(shot.motion==='idle-talking-phone-v66')return;if
 function drawShot(shot,t,angle=.90,close=false,preview=false){
  const id=shot.motion,actor=activate(shot.actor||shot.character||'chef-v66');seat.visible=false;parcel.visible=false;phone.visible=false;
  if(id==='idle-talking-phone-v66'){
-  activate('chef-v66');phone.visible=true;oldDraw(t,angle,close);return;
+  activate('chef-v66');phone.visible=true;
+  // Three.js PropertyMixer caches its last output. Rebind after another source
+  // touched the skeleton, so the V6.6 phone clip restores every source channel.
+  if(sourceDirty){mixer.stopAllAction();mixer.uncacheClip(clip);mixer.clipAction(clip).play();sourceDirty=false}
+  oldDraw(t,angle,close);return;
  }
  const data=cache.get(id);if(!data)throw Error('Cử chỉ chưa được nạp vào bộ nhớ.');
  // Sitting chair is placed once at the source's seated pose, not dragged along with actor.

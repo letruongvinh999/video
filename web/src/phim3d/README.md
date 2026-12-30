@@ -15,3 +15,6 @@ Independent `/phim-3d` workspace. Only files under `web/src/phim3d/` changed fro
 - Deterministic 960x540 WebM rendering/Opus using WebCodecs, compatible Chrome/Edge. All four JSON manifest contracts preserved. No old Ray production API called.
 
 Credits: Quaternius CC0 and Three.js MIT licenses included. CMU BVH metadata source: Carnegie Mellon Graphics Lab, conversion by Bruce Hahne (research/commercial use; do not resell raw data).
+
+### Rebuilding and extending
+Run `python tools/pack_source.py --quaternius-dir /path/to/licensed/Quaternius --cmu-index /path/to/CMU.csv --output /path/to/empty-staging`. This stages original source bytes and metadata, never overwrites QA or approves motions. Review each source motion, use `await RayMotion.audit(id, characterId)` in the 3D page, inspect multiple camera angles and motion continuity, then separately update the catalog QA status. Any change to an existing approved asset must use a new version; V6.6 phone poses were regression-tested pixel-identical after switching to a different character and motion.
