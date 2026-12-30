@@ -8,6 +8,7 @@ import AM_PAGE from './anime.html';
 import DT_PAGE from './doc_truyen.html';
 import SUA_CANH from './sua_canh.html';     // bảng sửa từng cảnh
 import { handleRay3D } from './phim3d/route.js';
+import { handleRayVoice } from './phim3d/voice-api.js';
 import CHUNG from './chung.html';           // thanh chuyển phần mềm, lưu vào Ảnh, xem phim trong trang: dùng chung cho mọi trang
 
 const WF = 'render.yml';
@@ -348,6 +349,7 @@ export default {
       return new Response('Không tìm thấy', { status: 404 });
     }
     try {
+      if (p.startsWith('/api/phim3d/voice-jobs')) return await handleRayVoice(req, env, gh);
       // ---------- PHIM HAY ----------
       if (p === '/api/ph/catalog') {
         const { base, list, voices } = await phCatalog(env);

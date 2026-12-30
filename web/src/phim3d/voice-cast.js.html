@@ -1,0 +1,61 @@
+(function(root){
+'use strict';
+// Reuse the exact Kể chuyện DANG role/voice mapping (ke_chuyen/may_dien.js).
+// Age suitability describes the existing casting convention, not recorded speaker age.
+const PRESETS=[
+ ['Hải Đăng','nam','young','Cậu con trai'],['Quốc Tuấn','nam','young','Bạn nam'],
+ ['Phạm Tuyên','nam','middle','Chú / thầy'],['Xuân Vĩnh','nam','middle','Bố'],
+ ['Thiện Minh','nam','','Nam'],['Thanh Bình','nam','elder','Ông'],
+ ['Minh Đức','nam','middle','Nam tư vấn'],['Thiền Tâm Đức','nam','','Nam'],['Adam bựa','nam','','Nhân viên'],
+ ['Đoan Trang','nu','middle','Mẹ'],['Ngọc Huyền','nu','young','Bạn nữ'],
+ ['Trúc Ly','nu','young','Cô'],['Ngọc Linh','nu','elder','Bà'],['Quỳnh Anh','nu','child','Bé gái'],['Mai Anh','nu','middle','Nữ tư vấn']
+].map(([id,gender,age,role])=>({id,label:id,gender,age,role}));
+const AGE={child:'Trẻ em',teen:'Thiếu niên',young:'Người trẻ',middle:'Trung niên',elder:'Cao tuổi'};
+const ages=['child','teen','young','middle','elder'];
+const uid=()=>crypto.randomUUID();
+const newCast=(name,model,role='support',gender='',age='')=>({id:uid(),name,model,role,gender,age,voiceMode:'auto',voiceChoice:'',resolvedVoice:''});
+function migrate(p){
+ if(!Array.isArray(p.cast)||!p.cast.length){p.cast=[newCast(p.actorName||'Đầu bếp','chef-v66','main','nam','young'),newCast(p.customerName||'Khách hàng','customer-v61','support','nu','young')]}
+ for(const s of p.scenes){const c=p.cast.find(x=>x.id===s.castId)||p.cast.find(x=>x.model===(s.character||'chef-v66'))||p.cast[0];s.castId=c.id;s.character=c.model}
+ return p;
+}
+function voiceInfo(c,library,used=[]){
+ const pool=library.filter(v=>v.gender===c.gender&&!v.id.startsWith('clone:'));
+ if(c.voiceMode==='manual'){const v=library.find(v=>v.id===c.voiceChoice);return {voice:v||null,note:!v?'Chọn giọng thủ công.':v.gender&&c.gender&&v.gender!==c.gender?'Giọng chọn khác giới tính khai báo.':'Giọng cố định.'}}
+ if(!c.gender||!c.age)return {voice:null,note:'Cần chọn giới tính và nhóm tuổi để Auto.'};
+ if(!pool.length)return {voice:null,note:'Chưa có giọng đúng giới tính.'};
+ const distance=v=>v.age?Math.abs(ages.indexOf(v.age)-ages.indexOf(c.age)):10;
+ const min=Math.min(...pool.map(distance)), best=pool.filter(v=>distance(v)===min);
+ const keep=best.find(v=>v.id===c.resolvedVoice);
+ const v=keep||best.find(v=>!used.includes(v.id))||best[0];
+ return {voice:v,note:v.age===c.age?'Auto · theo nhóm vai của Kể chuyện.':'Auto · giọng cùng giới gần tuổi nhất; chưa có mẫu đúng tuổi, nên nghe duyệt.'};
+}
+function resolveAll(p,library){
+ const result=new Map(),used=p.cast.filter(c=>c.voiceMode==='manual').map(c=>c.voiceChoice);
+ for(const c of [...p.cast].sort((a,b)=>Number(b.role==='main')-Number(a.role==='main'))){const r=voiceInfo(c,library,used);c.resolvedVoice=r.voice?.id||'';if(r.voice)used.push(r.voice.id);result.set(c.id,r)}
+ return result;
+}
+function meta(t){
+ const s=t.toLocaleLowerCase('vi'), exact=s.match(/\b(\d{1,3})\s*tuổi/u), n=exact?+exact[1]:null;
+ const gender=/(^|[\s,;])(nữ|bà|mẹ|chị|cô|bé gái|em gái)(?=$|[\s,;])/u.test(s)?'nu':/(^|[\s,;])(nam|ông|bố|chú|anh|bé trai|cậu)(?=$|[\s,;])/u.test(s)?'nam':'';
+ const age=n!==null?(n<13?'child':n<18?'teen':n<40?'young':n<60?'middle':'elder'):/cao tuổi|người già|(?:^|[\s,;])(?:ông|bà)(?=$|[\s,;])/u.test(s)?'elder':/bé trai|bé gái|em gái|trẻ em/.test(s)?'child':/thiếu niên/.test(s)?'teen':/trung niên|(?:^|[\s,;])(?:bố|mẹ|chú)(?=$|[\s,;])/u.test(s)?'middle':/thanh niên|người trẻ|bạn nam|bạn nữ/.test(s)?'young':'';
+ return {gender,age,role:/vai chính|nhân vật chính/.test(s)?'main':'support'};
+}
+function split(p,text,A){
+ const byName=n=>p.cast.find(c=>c.name.toLocaleLowerCase('vi')===n.toLocaleLowerCase('vi'));
+ function find(n,info=''){let c=byName(n);const m=meta(info);if(!c){if(p.cast.length>=30)throw Error('Tối đa 30 nhân vật.');c=newCast(n,m.gender==='nu'?'customer-v61':'chef-v66',m.role,m.gender,m.age);p.cast.push(c)}else if(info){if(m.gender)c.gender=m.gender;if(m.age)c.age=m.age;if(m.role==='main')c.role='main'}const v=info.match(/giọng\s+([^,;]+)/i);if(v){const known=PRESETS.find(x=>x.id.toLocaleLowerCase('vi')===v[1].trim().toLocaleLowerCase('vi'));if(known){c.voiceMode='manual';c.voiceChoice=known.id}}return c}
+ const lines=text.split(/\n+/).map(s=>s.trim()).filter(Boolean);
+ for(const l of lines){const m=l.match(/^VAI\s*:\s*(.{1,60}?)\s*=\s*(.+)$/i);if(m)find(m[1].trim(),m[2])}
+ const shots=[];for(const l of lines){if(/^VAI\s*:/i.test(l))continue;if(shots.length>=50)break;
+ const m=l.match(/^([^:\n]{1,60}):\s*(.+)$/);const c=m?find(m[1].trim()):p.cast[0],s=A.scene(m?m[2]:l,shots.length%2?'close':'medium');s.castId=c.id;s.character=c.model;s.speech=!!m;if(s.character!==A.MODEL)s.motion='ual1-idle-loop';shots.push(s)}
+ return shots;
+}
+function mergeCatalog(g,samples){
+ const out=PRESETS.map(v=>({...v}));const byName=new Map(out.map(v=>[v.id,v]));
+ function match(label){return out.find(v=>label===v.id||label.includes(v.id+' —')||label.endsWith(' '+v.id))}
+ for(const label of [...(g.voices||[]),...(g.clones||[]).map(n=>'clone:'+n),...(samples.items||[]).map(x=>x.label)]){if(typeof label!=='string')continue;let v=match(label)||byName.get(label);if(!v){const gender=/—\s*Nam\b/i.test(label)?'nam':/—\s*Nữ\b/i.test(label)?'nu':'';v={id:label,label,gender,age:'',role:label.startsWith('clone:')?'Giọng nhân bản':'Giọng kho Vẽ tay'};out.push(v);byName.set(label,v)}}
+ for(const x of samples.items||[]){let v=match(x.label)||byName.get(x.label);if(v&&Number.isSafeInteger(+x.id))v.preview='/a/giong/'+x.id}
+ return out;
+}
+root.RayVoice={PRESETS,AGE,newCast,migrate,resolveAll,meta,split,mergeCatalog};
+})(globalThis);
