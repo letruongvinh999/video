@@ -1,0 +1,10 @@
+BỐI CẢNH: tiệm bánh ở làng quê miền Bắc
+VAI: Minh = nam, 26 tuổi, vai chính, giọng Hải Đăng
+VAI: Lan = nữ, 25 tuổi, vai chính, giọng Ngọc Huyền
+VAI: Bà Hòa = nữ, 68 tuổi, vai phụ
+VAI: Nam = nam, 30 tuổi, vai phụ, giọng miền Nam, từ miền Nam ra miền Bắc thăm gia đình
+Minh: Lan ơi, chiếc bánh của bà Hòa đã xong rồi.
+Lan: Để em mang ra quầy. Hôm nay là sinh nhật bà mà.
+Bà Hòa: Các cháu nhớ sinh nhật bà thật à?
+Nam: Dạ, con từ trong Nam ra, cũng muốn chúc bà sinh nhật vui vẻ.
+Minh: Chúc bà luôn khỏe mạnh. Mời cả nhà cùng ăn bánh nhé!

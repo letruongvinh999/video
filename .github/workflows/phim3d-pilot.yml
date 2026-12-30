@@ -1,0 +1,64 @@
+name: Phim 3D - Pilot doc lap
+on:
+  push:
+    branches: [ray-phim3d-pilot-1]
+    paths: ['phim3d_pilot/**', '.github/workflows/phim3d-pilot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/cache@v4
+        id: venv
+        with:
+          path: ~/venv
+          key: venv-${{ runner.os }}-py312-${{ hashFiles('requirements.txt') }}-v1
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            ~/.cache/vieneu
+          key: vieneu-models-v1
+      - name: Cai VieNeu
+        if: steps.venv.outputs.cache-hit != 'true'
+        run: |
+          python -m venv ~/venv
+          ~/venv/bin/pip install -r requirements.txt
+          ~/venv/bin/pip install vieneu==3.8.7 tokenizers==0.22.2 huggingface-hub==1.33.0 --extra-index-url https://download.pytorch.org/whl/cpu
+      - name: Cai trinh duyet cho bo dung Ray
+        run: |
+          python -m pip install playwright
+          if ! command -v google-chrome >/dev/null; then python -m playwright install --with-deps chromium; fi
+          ffmpeg -version | head -1
+      - name: Chay doc lap 5 canh - Ray WebGL va VieNeu
+        env:
+          RAY_PYTHON: /home/runner/venv/bin/python
+        run: |
+          mkdir -p pilot-output
+          node --experimental-loader ./phim3d_pilot/html-loader.mjs phim3d_pilot/server.mjs >pilot-output/server.log 2>&1 &
+          pid=$!
+          trap 'kill $pid || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8765/phim-3d >/dev/null; then break; fi
+            sleep 1
+          done
+          python -u phim3d_pilot/run.py | tee pilot-output/run.log
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ray-phim3d-pilot
+          path: pilot-output/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
