@@ -1,0 +1,154 @@
+(function(){
+'use strict';
+const path='/phim-3d/assets/v7/',cache=new Map(),pending=new Map(),hairGeometry=new Map(),models={'chef-v66':A,'customer-v61':B};
+let catalog,initPromise,privatePack;
+const colors={skin:'#10111c',shirt:'#3178c2',hairColor:'#443027',eyes:'#fff1d4',hair:'original'};
+const preset=(actor)=>({...colors,shirt:actor===B?'#d77964':colors.shirt,pants:actor===B?'#51465c':'#24304a'});
+const hex=v=>Array.from(new Uint8Array(v),x=>x.toString(16).padStart(2,'0')).join('');
+async function bytes(meta){
+ const s=privatePack?.assets?.[meta.file];if(typeof s!=='string')throw Error('Thiếu tài nguyên riêng '+meta.file);
+ const encoded=Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+ const raw=await new Response(new Blob([encoded]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+ if(raw.byteLength!==meta.bytes||hex(await crypto.subtle.digest('SHA-256',raw))!==meta.sha256)throw Error('Tài nguyên không khớp SHA256: '+meta.file);
+ return raw;
+}
+const find=id=>catalog?.clips.find(x=>x.id===id);
+async function load(id){
+ if(cache.has(id))return cache.get(id);
+ if(pending.has(id))return pending.get(id);
+ const entry=find(id);if(!entry)throw Error('Không có động tác nguồn: '+id);
+ const task=(async()=>{let c=JSON.parse(new TextDecoder().decode(await bytes(entry.data)));if(c.sha256!==entry.sourceSHA256||c.frames.length!==c.frameCount||c.headRot.length!==c.frameCount)throw Error('Nguồn động tác không khớp');
+ const get=k=>V().fromArray(c.frames[0],parts.indexOf(k)*3);
+ c.scale=(dim.thigh+dim.calf)/(get('LeftUpLeg').distanceTo(get('LeftLeg'))+get('LeftLeg').distanceTo(get('LeftFoot')));
+ c.handScale=['Left','Right'].map(s=>{let n=[s+'Hand',...['1','2','3','4'].map(k=>s+'HandMiddle'+k)];return .43/n.slice(1).reduce((v,k,i)=>v+get(k).distanceTo(get(n[i])),0)});
+ library.clips[id]=c;cache.set(id,c);return c})();
+ pending.set(id,task);try{return await task}finally{pending.delete(id)}
+}
+async function imageSource(meta){let url=URL.createObjectURL(new Blob([await bytes(meta)],{type:'image/png'}));try{return await makeAtlas(url)}finally{URL.revokeObjectURL(url)}}
+function colorMaterial(mesh){if(!mesh.userData.customMat){mesh.material=mesh.material.clone();mesh.userData.customMat=true}return mesh.material}
+function setupMaterials(a){
+ a.skinMeshes=[a.head.children.find(x=>x.isMesh&&x.material===black),...a.arms.flatMap(u=>[u.upper,u.fore,u.elbow])];
+ for(const h of handMeshes.get(a))h.g.traverse(o=>{if(o.isMesh)a.skinMeshes.push(o)});
+ a.pantsMeshes=a.legs.flatMap(l=>[l.thigh,l.knee,l.leg,l.heel]);a.pantsMeshes.forEach(colorMaterial);
+ a.shirtMeshes=[];const shirt=a.chef?blue:0xd77964;
+ a.root.traverse(o=>{if(o.isMesh&&o.material.color?.getHex()===shirt)a.shirtMeshes.push(o)});
+ a.hairOriginal=a.head.getObjectByName('original-hair');
+ a.skinMeshes=a.skinMeshes.filter(Boolean);a.skinMeshes.forEach(colorMaterial);a.shirtMeshes.forEach(colorMaterial);
+ a.hairOriginal?.traverse(o=>{if(o.isMesh&&[0x2e2531,0x30232e,0x49313b].includes(o.material.color?.getHex())){colorMaterial(o);o.userData.originalHairColor=true}});
+}
+function parseGeometry(b){
+ let v=new DataView(b),n=v.getUint32(12,true),j=JSON.parse(new TextDecoder().decode(new Uint8Array(b,20,n))),offset=28+n;
+ const get=i=>{let a=j.accessors[i],w=j.bufferViews[a.bufferView],sz={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}[a.type],C={5126:Float32Array,5125:Uint32Array,5123:Uint16Array,5121:Uint8Array}[a.componentType];if(!C||w.byteStride&&w.byteStride!==sz*C.BYTES_PER_ELEMENT)throw Error('Tóc GLB không đúng cấu trúc đã duyệt');return {a:new C(b,offset+(w.byteOffset||0)+(a.byteOffset||0),a.count*sz),sz}};
+ const out=[];for(let node of j.nodes)if(node.mesh!==undefined)for(let p of j.meshes[node.mesh].primitives){let g=new T.BufferGeometry();for(let [k,name] of [['POSITION','position'],['NORMAL','normal']]){let x=get(p.attributes[k]);g.setAttribute(name,new T.BufferAttribute(x.a,x.sz))}let x=get(p.indices);g.setIndex(new T.BufferAttribute(x.a,1));out.push(g)}
+ return out;
+}
+async function loadHair(id){if(id==='original'||id==='none'||hairGeometry.has(id))return;const h=catalog.hair.find(x=>x.id===id);if(!h)throw Error('Kiểu tóc chưa được duyệt');hairGeometry.set(id,parseGeometry(await bytes(h.data)))}
+function appearance(a,value={}){
+ const p={...preset(a),...value},valid=x=>/^#[0-9a-f]{6}$/i.test(x);
+ for(const k of ['skin','shirt','pants','hairColor','eyes'])if(!valid(p[k]))p[k]=preset(a)[k];
+ a.skinMeshes.forEach(o=>o.material.color.set(p.skin));a.shirtMeshes.forEach(o=>o.material.color.set(p.shirt));a.pantsMeshes.forEach(o=>o.material.color.set(p.pants));
+ if(a.lastHair!==p.hair){if(a.fittedHair){a.fittedHair.traverse(o=>{if(o.isMesh)o.material.dispose()});a.fittedHair.removeFromParent();a.fittedHair=null}
+  a.hairOriginal.visible=p.hair==='original';
+  if(p.hair!=='original'&&p.hair!=='none'){let gs=hairGeometry.get(p.hair);if(!gs)throw Error('Tóc chưa được tải');a.fittedHair=group(a.head);for(let g of gs)a.fittedHair.add(new T.Mesh(g,new T.MeshPhongMaterial({color:p.hairColor,shininess:16,specular:0x191214,side:T.DoubleSide})))}
+  a.lastHair=p.hair;
+ }
+ a.fittedHair?.traverse(o=>{if(o.isMesh)o.material.color.set(p.hairColor)});
+ a.hairOriginal.traverse(o=>{if(o.userData.originalHairColor)o.material.color.set(p.hairColor)});
+ a.eyeColor=p.eyes;
+}
+const atlases=new Map();
+async function loadFace(state){if(atlases.has(state))return;let meta=catalog.expressions?.[state];if(!meta)return;let blob=new Blob([await bytes(meta)],{type:'image/png'}),im=await createImageBitmap(blob);atlases.set(state,{...meta,im});}
+function updateFace(a,shot,t){
+ let state=shot.expression||'neutral',at=atlases.get(state)||atlases.get('neutral');if(!at)return;let f=Math.floor(t*at.fps)%at.frames,open=Math.max(0,Math.min(1,shot.mouthOpen||0)),mouth=open>.35?'laugh':open>.12?'surprised':null,m=mouth&&atlases.get(mouth),mf=m?Math.floor(t*m.fps)%m.frames:0;
+ const key=[state,f,a.eyeColor,mouth,mf].join('|');if(key===a.lastFaceKey)return;
+ if(!a.faceCanvas){let cv=document.createElement('canvas');cv.width=cv.height=384;a.faceCanvas=cv;const tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;a.face.material.map=tx;a.face.material.needsUpdate=true}
+ let cv=a.faceCanvas,x=cv.getContext('2d',{willReadFrequently:true}),size=384;x.clearRect(0,0,size,size);x.drawImage(at.im,(f%at.cols)*size,Math.floor(f/at.cols)*size,size,size,0,0,size,size);
+ // Audio envelope selects a source mouth shape, without changing eyes, brows, or head geometry.
+ if(m){x.clearRect(0,235,size,149);x.drawImage(m.im,(mf%m.cols)*size,Math.floor(mf/m.cols)*size+235,size,149,0,235,size,149)}
+ const rgb=(a.eyeColor||colors.eyes).slice(1).match(/../g).map(z=>parseInt(z,16)),im=x.getImageData(0,70,size,160);
+ for(let i=0;i<im.data.length;i+=4)if(im.data[i+3]&&im.data[i]>235&&im.data[i+1]>215&&im.data[i+2]>185&&im.data[i+2]<225){im.data[i]=rgb[0];im.data[i+1]=rgb[1];im.data[i+2]=rgb[2]}
+ x.putImageData(im,0,70);a.face.material.map.needsUpdate=true;a.lastFaceKey=key;
+}
+function openPackDB(){return new Promise((ok,no)=>{const r=indexedDB.open('ray.phim3d.compact.assets.v7',1);r.onupgradeneeded=()=>r.result.createObjectStore('pack');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function packDB(write,value){const db=await openPackDB();return new Promise((ok,no)=>{const t=db.transaction('pack',write?'readwrite':'readonly'),s=t.objectStore('pack'),r=write?s.put(value,'active'):s.get('active');t.oncomplete=()=>{db.close();ok(r.result)};t.onerror=()=>{db.close();no(t.error)}})}
+function validatePack(p){if(p?.format!=='ray-compact-v7-private'||p.manifest?.version!=='compact-v7.0'||!Array.isArray(p.manifest.clips)||p.manifest.clips.length!==25||!Array.isArray(p.manifest.hair)||p.manifest.hair.length!==6||!p.assets)throw Error('Không đúng bộ thư viện Ray Compact v7 đã chuẩn hóa.');return p}
+async function waitForPack(){
+ const input=document.getElementById('privatePack'),status=document.getElementById('packStatus');
+ let old;try{old=await packDB(false)}catch{}
+ if(old){try{validatePack(old);status.textContent='Thư viện riêng đã nạp · 25 động tác / 6 tóc';input.disabled=true;return old}catch{}}
+ status.textContent='Nạp thư viện riêng một lần để mở xưởng. Không tải tài nguyên lên máy chủ.';
+ return new Promise(resolve=>{input.disabled=false;input.onchange=async()=>{try{const f=input.files?.[0];if(!f)return;if(f.size>40*1024*1024)throw Error('Tệp không hợp lệ (quá 40 MB)');const p=validatePack(JSON.parse(await f.text()));status.textContent='Đang lưu thư viện trên thiết bị…';try{await packDB(true,p);status.textContent='Thư viện riêng đã lưu trên trình duyệt · 25 động tác / 6 tóc'}catch{status.textContent='Đã nạp cho phiên này; trình duyệt không lưu được dữ liệu.'}input.disabled=true;resolve(p)}catch(e){status.textContent=e.message;input.value=''}}})
+}
+async function init(){if(initPromise)return initPromise;initPromise=(async()=>{
+ privatePack=await waitForPack();catalog=privatePack.manifest;parts=catalog.parts;library={parts,clips:{}};
+ faceMaps={neutral:await imageSource(catalog.faces.neutral),happy:await imageSource(catalog.faces.happy)};
+ for(const a of actors){handMeshes.set(a,[handMesh(a,0),handMesh(a,1)]);a.face=faceMesh(a,'neutral');setupMaterials(a);a.root.visible=false}
+ await Promise.all(['stand','wave','lookIdle'].map(load));await Promise.all(['neutral','surprised','laugh'].map(loadFace));
+ renderer.setSize(960,540,false);return catalog;
+ })();return initPromise}
+function actorFor(shot){return models[shot.actor||shot.character||'chef-v66']||A}
+function segmentDistance(p,a,b){const ab=b.clone().sub(a),t=T.MathUtils.clamp(p.clone().sub(a).dot(ab)/Math.max(1e-9,ab.lengthSq()),0,1);return p.distanceTo(a.clone().addScaledVector(ab,t))}
+function angle(a,b){return a.angleTo(b)*180/Math.PI}
+function boxSigned(p,o){let v=o.worldToLocal(p.clone()),q=V(Math.abs(v.x)-.5,Math.abs(v.y)-.5,Math.abs(v.z)-.5);return Math.hypot(Math.max(0,q.x),Math.max(0,q.y),Math.max(0,q.z))+Math.min(0,Math.max(q.x,q.y,q.z))}
+function check(a,p,id,t){
+ const errors=new Set();const points=p.pts,rig=a.dim,head=p.head,root=p.root;
+ if(points.some(v=>![v.x,v.y,v.z].every(Number.isFinite)))errors.add('Tọa độ khớp không hữu hạn');
+ const source=getFrame(id,t,find(id).loop).f;
+ const torsoTest=point=>{const q=a.body.worldToLocal(point.clone());return q.y>-.15&&q.y<1.32&&Math.hypot(q.x/.86,q.z)<profileRadius(q.y)-.06};
+ for(let i=0;i<2;i++){
+  const k=i*26,[H,K,F,S,E,W]=points.slice(k,k+6),h=p.hands[i];if(!W){errors.add('Thiếu xương');continue}
+  for(const [a,b,n] of [[H,K,rig.thigh],[K,F,rig.calf],[S,E,rig.armUpper],[E,W,rig.armFore]])if(Math.abs(a.distanceTo(b)-n)>.004)errors.add('Sai chiều dài xương khóa');
+  const elbow=angle(E.clone().sub(S),W.clone().sub(E)),knee=angle(K.clone().sub(H),F.clone().sub(K)),wrist=angle(W.clone().sub(E),h.dir);
+  if(elbow>155||knee>155||wrist>105)errors.add('Vượt ngưỡng gập khớp');
+  if(h.correction.unreachable)errors.add('Điểm neo vượt tầm tay');
+  const side=i?'Right':'Left';
+  const srcUpper=dv(source,side+'Arm',side+'ForeArm'),srcFore=dv(source,side+'ForeArm',side+'Hand');
+  const srcPlane=srcUpper.clone().cross(srcFore),dstPlane=E.clone().sub(S).normalize().cross(W.clone().sub(E).normalize());
+  if(srcPlane.length()>.22&&dstPlane.length()>.22&&srcPlane.dot(dstPlane)<-.02)errors.add('Khuỷu tay đảo mặt phẳng gập so với nguồn');
+  const srcK=dv(source,side+'UpLeg',side+'Leg').cross(dv(source,side+'Leg',side+'Foot')),dstK=K.clone().sub(H).normalize().cross(F.clone().sub(K).normalize());
+  if(srcK.length()>.22&&dstK.length()>.22&&srcK.dot(dstK)<0)errors.add('Đầu gối đảo mặt phẳng gập so với nguồn');
+  for(const pt of [W,...points.slice(k+6,k+26)]){if(torsoTest(pt))errors.add('Bàn tay xuyên thân');if(pt.distanceTo(head)<rig.headRadius*a.head.scale.y-.035)errors.add('Bàn tay xuyên đầu');if(pt.y<-.025)errors.add('Bàn tay xuyên sàn')}
+  for(const [b,c] of [[E,W],[K,F]])for(let j=1;j<=7;j++){let pt=b.clone().lerp(c,j/8);if(torsoTest(pt))errors.add('Chi xuyên thân');if(pt.distanceTo(head)<rig.headRadius*a.head.scale.y-.075)errors.add('Chi xuyên đầu')}
+  // Finger centers against the opposite non-adjacent limb capsules.
+  const o=(1-i)*26;for(const x of points.slice(k+6,k+26))for(const [m,n,r] of [[points[o+1],points[o+2],.11],[points[o+4],points[o+5],.065]])if(segmentDistance(x,m,n)<r)errors.add('Tay xuyên chi đối diện');
+ }
+ if(a.fittedHair){a.root.updateMatrixWorld(true);const inv=a.body.matrixWorld.clone().invert();const P=V();
+  for(const obj of a.fittedHair.children){const attr=obj.geometry.attributes.position,M=new T.Matrix4().multiplyMatrices(inv,obj.matrixWorld);
+   // Check every original vertex against torso and shoulder volumes. Contact root on scalp is intentional.
+   for(let i=0;i<attr.count;i++){P.fromBufferAttribute(attr,i).applyMatrix4(M);if(P.y>-.15&&P.y<1.30&&Math.hypot(P.x/.86,P.z)<profileRadius(P.y)-.035){errors.add('Tóc xuyên thân');break}
+    if([-1,1].some(s=>P.distanceTo(V(rig.shoulder[0],rig.shoulder[1],s*rig.shoulder[2]))<.155)){errors.add('Tóc xuyên vai');break}}
+  }}
+ if(phoneProp.visible){phoneProp.updateMatrixWorld(true);if(find(id)?.sourceOffset){const contact=phonePose(a);if(phoneProp.position.distanceTo(contact.center)>.20)errors.add('Điện thoại rời điểm neo tai');const normal=V(0,0,1).applyQuaternion(phoneProp.quaternion),expected=V(0,0,1).applyQuaternion(contact.q);if(normal.dot(expected)<.80)errors.add('Màn hình điện thoại sai hướng');}const b=phoneProp.children[0];for(const u of [-.5,.5])for(const v of [-.5,.5])for(const w of [-.5,.5])if(b.localToWorld(V(u,v,w)).distanceTo(head)<rig.headRadius*a.head.scale.y-.015)errors.add('Điện thoại xuyên đầu')}
+ for(const prop of [chair,desk,bed])if(prop.visible){prop.updateMatrixWorld(true);for(const o of prop.children.filter(m=>m.isMesh&&m.geometry===cube)){for(const pt of points)if(boxSigned(pt,o)<-.08)errors.add('Cơ thể xuyên đồ vật')}}
+ if(points.some(x=>Math.abs(x.x)>11.0||Math.abs(x.z)>11.0))errors.add('Nhân vật vượt vùng an toàn của bối cảnh');
+ return [...errors];
+}
+let currentShotReport=null;
+async function prepare(shot){await init();await load(shot.motion);const a=actorFor(shot);await loadHair(shot.appearance?.hair||'original');await loadFace(shot.expression||'neutral');if(['sit','write'].includes(shot.motion))await load(shot.motion);if(['lie','sleep','awake'].includes(shot.motion))await load('lie');}
+function resetActors(a){for(let x of actors)x.root.visible=x===a;for(let o of [bed,chair,desk,phoneProp,penProp])o.visible=false;}
+function poseScene(shot,t,preview){
+ const a=actorFor(shot),id=shot.motion,c=find(id);if(!c||!library.clips[id])throw Error('Chưa nạp động tác');t+=c.sourceOffset||0;resetActors(a);appearance(a,shot.appearance);
+ let inPlace=preview||!['maleWalk','femaleWalk','brisk'].includes(id);
+ if(id==='sit'||id==='write'){
+  let ref=pose(a,id,id==='sit'?c.duration:1.8,{adapt:true});chairFor(ref);if(id==='write'){const h=ref.hands[1],v=h.pinch.clone().add(ref.root);desk.position.set(ref.hip.x+.90,v.y-.13,ref.hip.z+.06);desk.visible=true}
+ }
+ if(['lie','sleep','awake'].includes(id)){let ref=pose(a,'lie',library.clips.lie.duration,{lowBody:true});bed.position.set(ref.hip.x,0,ref.hip.z);bed.visible=true;}
+ const p=pose(a,id,t,{loop:c.loop,adapt:true,lowBody:['lie','sleep','awake','kneel','prayer','rise'].includes(id)});
+ if(inPlace&&['maleWalk','femaleWalk','brisk'].includes(id)){let s=p.root.clone();s.y=0;a.root.position.sub(s);a.root.updateMatrixWorld(true);p.root.sub(s);p.head.sub(s);p.hip.sub(s);p.pts.forEach(v=>v.sub(s))}
+ if(id==='phone')placePhone(p);if(id==='write')placePen(p);
+ const issues=check(a,p,id,t);currentShotReport={issues,time:t,motion:id};return {a,p,issues};
+}
+function drawShot(shot,t,angle=.90,close=false,preview=false){
+ const {a,p,issues}=poseScene(shot,t,preview);updateFace(a,shot,t);
+ if(!preview&&issues.length)throw Error('Khung '+t.toFixed(2)+'s: '+issues.join('; '));
+ const focus=p.hip.clone().add(V(0,close?1.38:.70,0));if(!close)focus.y=Math.max(1.35,Math.min(2.6,focus.y));
+ renderer.setScissorTest(false);cam.aspect=960/540;cam.updateProjectionMatrix();camera(focus,angle,close?6.7:10.8,close?.035:.07);renderer.setViewport(0,0,960,540);renderer.render(scene,cam);
+ return currentShotReport;
+}
+async function audit(shot){await prepare(shot);const c=find(shot.motion),seconds=shot.duration||shot.seconds||c.duration,frames=Math.ceil(seconds*30)+1,issues={};for(let i=0;i<frames;i++){const t=Math.min(seconds,i/30);for(const err of poseScene(shot,t,false).issues){if(!issues[err])issues[err]={count:0,first:t};issues[err].count++}if(i%60===0)await new Promise(r=>setTimeout(r,0))}
+ if(c.status==='preview')issues['Động tác tiếp xúc chưa nghiệm thu']={count:1,first:0};
+ return {frames,passed:!Object.keys(issues).length,issues,fullCollisionCertified:false,scope:'30Hz; khớp, thân, đầu, sàn, tiếp xúc đạo cụ mẫu; không phải kiểm tra mesh toàn cảnh'};
+}
+window.RayMotion={init,load,prepare,drawShot,audit,find,models:Object.keys(models),get catalog(){return catalog},get lastReport(){return currentShotReport}};
+window.draw=()=>{};window.debug=()=>({dims:compactDim});
+})();

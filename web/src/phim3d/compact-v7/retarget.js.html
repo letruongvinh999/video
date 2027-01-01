@@ -1,0 +1,103 @@
+const actors=[A,B], dark=0x151420;
+const stage=group(scene);env.visible=true;scene.fog=null;scene.background=new T.Color(0xd9cec0);
+
+let bed=group(stage),chair=group(stage),desk=group(stage),phoneProp=group(stage),penProp=group(stage);
+box(bed,0x795c4d,0,-.12,0,4.7,.24,2.26);box(bed,0xf3dfb9,0,0,0,4.62,.20,2.16);box(bed,0xf7e8d2,1.52,.17,0,.94,.15,1.75)
+box(chair,0x805041,0,0,0,1.10,.15,1.22);for(let x of [-.45,.45])for(let z of [-.50,.50])box(chair,0x674336,x,-.65,z,.12,1.3,.12);
+for(let z of [-.47,.47])box(chair,0x674336,-.48,.67,z,.12,1.35,.12);box(chair,0x9b664d,-.48,1.16,0,.14,.30,1.07);
+box(desk,0x986b4c,0,0,0,1.32,.12,1.98);for(let x of [-.55,.55])for(let z of [-.87,.87])box(desk,0x6b4a36,x,-.85,z,.12,1.7,.12);box(desk,0xfff2d4,0,.07,.15,.65,.012,.77);
+box(phoneProp,0x526482,0,0,0,.265,.48,.06);box(phoneProp,0x1a2233,0,0,.034,.24,.44,.012);ball(phoneProp,0x91a6b7,.075,.175,-.038,.023);
+let pen=rod(penProp,0xc9a044,.017,.017);let pt=mesh(penProp,new T.ConeGeometry(.017,.07,12),0x31343f);
+let library,parts,faceMaps,handMeshes=new Map(),shots=[];
+function handMesh(actor,i){
+ let g=group(actor.root),wrist=ball(g,dark,0,0,0,.089),palm=ball(g,dark,0,0,0,.14,.1,.075),finger=[];
+ for(let d=0;d<5;d++){let segs=[],knuckles=[];for(let p=0;p<3;p++){let rad=d===0?.051:.036*(1-p*.13),rodMesh=rod(g,dark,rad,rad*.82);segs.push(rodMesh);knuckles.push(ball(g,dark,0,0,0,rad))}knuckles.push(ball(g,dark,0,0,0,d===0?.039:.027));finger.push({segs,knuckles})}
+ actor.arms[i].h.visible=false;return {g,wrist,palm,finger};
+}
+function fitHand(actor,i,frame,W,scale,delta=new T.Quaternion()){
+ let h=handMeshes.get(actor)[i],side=i?'Right':'Left',w=frame[side+'Hand'];
+ let p=key=>frame[side+'Hand'+key].clone().sub(w).multiplyScalar(scale).applyQuaternion(delta).add(W);
+ let middle=p('Middle1'),index=p('Index1'),pinky=p('Pinky1'),base=middle.clone().lerp(index,.20).lerp(pinky,.15);
+ let d=base.clone().sub(W).normalize(),l=index.clone().sub(pinky).normalize(),n=l.clone().cross(d).normalize();l=d.clone().cross(n).normalize();
+ h.palm.position.copy(W.clone().lerp(base,.56));h.palm.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(l,d,n));
+ h.palm.scale.set(Math.max(.115,index.distanceTo(pinky)*.70),Math.max(.100,W.distanceTo(base)*.68),.074);
+ h.wrist.position.copy(W);h.wrist.scale.set(.092,.092,.092);
+ for(let k=0;k<5;k++){
+  let digit=['Thumb','Index','Middle','Ring','Pinky'][k],q=[1,2,3,4].map(x=>p(digit+x)),m=h.finger[k];
+  for(let j=0;j<3;j++){link(m.segs[j],q[j],q[j+1]);m.knuckles[j].position.copy(q[j])}m.knuckles[3].position.copy(q[3]);
+ }
+ return {W:W.clone(),middle,index,pinky,normal:n,dir:d,pinch:p('Thumb4').lerp(p('Index4'),.5),thumb:p('Thumb4'),indexTip:p('Index4'),all:['Thumb','Index','Middle','Ring','Pinky'].flatMap(d=>[1,2,3,4].map(i=>p(d+i)))};
+}
+function footLow(foot){
+ let q=foot.quaternion,up=V(0,1,0).applyQuaternion(q.clone().invert());
+ return Math.min(...foot.children.map(x=>x.position.clone().applyQuaternion(q).add(foot.position).y-Math.hypot(up.x*x.scale.x,up.y*x.scale.y,up.z*x.scale.z)))
+}
+const vv=(f,k)=>f[k],dv=(f,a,b)=>vv(f,b).clone().sub(vv(f,a)).normalize();
+function getFrame(id,t,loop=false){
+ let c=library.clips[id],D=c.duration,n=loop?Math.floor(Math.max(0,t)/D):0,s=loop?t%D:Math.max(0,Math.min(t,D)),u=s*30,i=Math.min(c.frames.length-1,Math.floor(u)),j=Math.min(i+1,c.frames.length-1),a=c.frames[i],b=c.frames[j],r=u-i;
+ let f={};parts.forEach((k,z)=>f[k]=V(lerp(a[3*z],b[3*z],r),lerp(a[3*z+1],b[3*z+1],r),lerp(a[3*z+2],b[3*z+2],r)));
+ let q=new T.Quaternion().fromArray(c.headRot[i]).slerp(new T.Quaternion().fromArray(c.headRot[j]),r);
+ let travel=V().fromArray(c.frames.at(-1),0).sub(V().fromArray(c.frames[0],0));travel.y=0;return {f,q,cyc:n,travel};
+}
+function basis(up,right){let z=right.clone().normalize(),x=up.clone().cross(z).normalize(),y=z.clone().cross(x).normalize();return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))}
+function faceMesh(actor,state){
+ let N=40,R=.816,vs=[],uv=[],idx=[];
+ for(let y=0;y<=N;y++)for(let x=0;x<=N;x++){let z=.60-1.20*x/N,h=.29-.80*y/N;vs.push(Math.sqrt(R*R-z*z-h*h),h,z);uv.push(x/N,1-y/N);if(x<N&&y<N){let i=y*(N+1)+x;idx.push(i,i+1,i+N+1,i+1,i+N+2,i+N+1)}}
+ let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vs,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);
+ let tx=faceMaps[state].clone();tx.needsUpdate=true;let patch=new T.Mesh(g,new T.MeshBasicMaterial({map:tx,side:T.DoubleSide,transparent:true,alphaTest:.025,depthWrite:false}));patch.renderOrder=10;actor.head.add(patch);actor.smile.visible=actor.mouth.visible=false;actor.eyes.forEach(e=>e.parent.visible=false)
+ return patch;
+}
+function pose(actor,id,t,{loop=false,offset=V(),keepOrigin=false,lowBody=false,absoluteScale=null,adapt=true}={}){
+ let rig=actor.dim;let c=library.clips[id],{f,q,cyc,travel}=getFrame(id,t,loop),initial=V().fromArray(c.frames[0],0),src=f.Hips;
+ let scale=c.scale*rig.thigh/dim.thigh,shift=src.clone().sub(keepOrigin?V():initial).addScaledVector(travel,cyc).multiplyScalar(absoluteScale||scale);
+ shift.y=0;
+ actor.root.position.set(0,0,0);actor.root.rotation.set(0,0,0);actor.body.position.set(0,rig.hipY,0);
+ let upr=dv(f,'Hips','Neck'),right=dv(f,'LeftArm','RightArm'),bodyQ=basis(upr,right);
+ actor.body.quaternion.copy(bodyQ);actor.head.quaternion.copy(adapt?boundHeadPitch(actor,bodyQ,q):bodyQ.clone().invert().multiply(q));
+ if(actor.neckless){
+   // Hidden virtual pivot with small offset only. Head's lowest point remains
+   // just under the neckline; never sink deep into torso or reveal floating gap.
+   let shift=V(0,.18,0).applyQuaternion(actor.head.quaternion);
+   actor.head.position.set(.02+shift.x,2.165-dim.headRadius*(1-actor.head.scale.y)+Math.max(-.013,shift.y-.18),shift.z);
+ }else if(actor.newBody){
+   // Neck pivot at upper neck/base of skull, head center follows it during pitch/yaw.
+   actor.head.position.copy(V(.02,1.76,0).add(V(0,.67,0).applyQuaternion(actor.head.quaternion)));
+ }else actor.head.position.set(.02,1.98,0);
+ actor.root.updateMatrixWorld(true);
+ let hipR=dv(f,'LeftUpLeg','RightUpLeg'),ground=Infinity,hands=[],pts=[];
+ for(let i=0;i<2;i++){let s=i?'Right':'Left',sg=i?1:-1,L=actor.legs[i],U=actor.arms[i],H=actor.body.position.clone().addScaledVector(hipR,sg*rig.hipWidth),K=H.clone().addScaledVector(dv(f,s+'UpLeg',s+'Leg'),rig.thigh),F=K.clone().addScaledVector(dv(f,s+'Leg',s+'Foot'),rig.calf);
+   link(L.thigh,H,K);L.knee.position.copy(K);link(L.leg,K,F);L.heel.position.copy(F);L.foot.position.copy(F);
+   let fw=dv(f,s+'Foot',s+'ToeBase');let side=hipR.clone().addScaledVector(fw,-hipR.dot(fw)).normalize();if(side.length()<.1)side=V(0,0,1);let ref=getFrame(c.source.includes('UE5_Skel')?'wave':'stand',0).f;let rf=dv(ref,s+'Foot',s+'ToeBase');fw.applyAxisAngle(side,Math.atan2(-rf.y,Math.hypot(rf.x,rf.z)));let u=side.clone().cross(fw).normalize();L.foot.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(fw,u,side));
+   ground=Math.min(ground,footLow(L.foot),K.y-.19);L.shadow.visible=false;
+   let S=actor.body.localToWorld(V(rig.shoulder[0],rig.shoulder[1],sg*rig.shoulder[2])),E=S.clone().addScaledVector(dv(f,s+'Arm',s+'ForeArm'),rig.armUpper),W=E.clone().addScaledVector(dv(f,s+'ForeArm',s+'Hand'),rig.armFore);
+   let correction=anchoredArm(actor,id,t,f,i,S,E,W,c.handScale[i],adapt); E=correction.E;W=correction.W;U.cap.position.copy(S);U.elbow.position.copy(E);let edge=S.clone().lerp(E,.674);link(U.sleeve,S,edge);link(U.trim,S.clone().lerp(E,.618),S.clone().lerp(E,.652));link(U.upper,edge,E);link(U.fore,E,W);U.h.visible=false;
+   let hand=fitHand(actor,i,f,W,c.handScale[i],correction.delta);hand.correction={w:correction.w,unreachable:correction.unreachable};hands.push(hand);pts.push(H,K,F,S,E,W,...hand.all);
+ }
+ // Height normalization changes only the actor's global translation. Preserve all joint directions.
+ if(lowBody){let head=actor.head.getWorldPosition(V()),torso=actor.body.localToWorld(V(0,.4,0));ground=Math.min(ground,head.y-.803*actor.head.scale.y,torso.y-.55, ...pts.map(p=>p.y-.08))}
+ actor.root.position.set(shift.x,-ground,shift.z).add(offset);actor.root.updateMatrixWorld(true);
+ // Update floor shadow separately (it must not go in the air).
+ actor.root.children[1].position.copy(V(0,-actor.root.position.y+.013,0));
+ return {hands,head:actor.head.getWorldPosition(V()),hip:actor.body.getWorldPosition(V()),root:actor.root.position.clone(),pts:pts.map(p=>p.clone().add(actor.root.position)),ground}
+}
+function closestHand(a,p,id){
+ return p.hands.map(h=>({h,d:h.W.clone().add(p.root).distanceTo(p.head)})).sort((a,b)=>a.d-b.d)[0].h;
+}
+function placePhone(p){
+ let h=p.hands[1],center=h.W.clone().lerp(h.middle,.66).add(p.root);
+ let norm=h.normal.clone(),up=h.dir.clone(),x=up.clone().cross(norm).normalize();
+ phoneProp.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,up,norm));
+ phoneProp.position.copy(center.addScaledVector(norm,.108));phoneProp.visible=true;
+}
+function placePen(p){
+ let h=p.hands[1],center=h.pinch.clone().add(p.root),gap=h.thumb.distanceTo(h.indexTip);
+ if(gap>.15)return false;
+ // Only attach prop to a source pinch. Do not change finger/arm angles.
+ let d=h.dir.clone().addScaledVector(h.normal,-.5).normalize();
+ let a=center.clone().addScaledVector(d,-.13),b=center.clone().addScaledVector(d,.23);
+ link(pen,a,b);pt.position.copy(b.clone().addScaledVector(d,.03));pt.quaternion.setFromUnitVectors(V(0,1,0),d);penProp.visible=true;return true;
+}
+function chairFor(p,angle=0){chair.position.set(p.hip.x-.22,p.hip.y-.26,p.hip.z);chair.rotation.y=angle;chair.visible=true;let top=chair.position.y;for(let o of chair.children.slice(1,5)){o.position.y=-top/2;o.scale.y=Math.max(.2,top-.05)}}
+function camera(focus,angle,dist,height=.08){cam.position.copy(focus).add(V(dist*sin(angle),dist*height,dist*cos(angle)));cam.lookAt(focus)}
+function reset(){for(let o of [bed,chair,desk,phoneProp,penProp])o.visible=false;A.root.visible=true;B.root.visible=false;}
+function makeAtlas(path){return new Promise((r,j)=>{let im=new Image;im.onload=()=>{let cv=document.createElement('canvas');cv.width=cv.height=384;cv.getContext('2d').drawImage(im,0,0,384,384,0,0,384,384);let tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;r(tx)};im.onerror=j;im.src=path})}

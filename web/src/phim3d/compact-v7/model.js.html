@@ -1,0 +1,163 @@
+const T=THREE,V=(...a)=>new T.Vector3(...a),{PI,sin,cos,atan2,max,min,sqrt}=Math,
+scene=new T.Scene(), cam=new T.PerspectiveCamera(32,16/9,.03,80),renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,canvas:document.querySelector('#ray3d canvas')});
+renderer.setSize(960,540,false);scene.background=new T.Color(0xf6dca7);scene.fog=new T.FogExp2(0xf4ba87,.009)
+let materials=new Map()
+function mat(c){if(typeof c!=='number')return c;if(!materials.has(c))materials.set(c,new T.MeshPhongMaterial({color:c,shininess:18,specular:0x131010}));return materials.get(c)}
+function obj(g,o,x=0,y=0,z=0){g.add(o);o.position.set(x,y,z);return o}
+function group(g,...p){return obj(g,new T.Group(),...p)}
+function mesh(g,h,c,...p){return obj(g,new T.Mesh(h,mat(c)),...p)}
+let sphere=new T.SphereGeometry(1,24,16),envSphere=new T.SphereGeometry(1,10,7),cube=new T.BoxGeometry(),tube=new T.CylinderGeometry(1,1,1,18)
+let backgroundBuild=true;function ball(g,c,x,y,z,a,b=a,d=a){let o=mesh(g,backgroundBuild?envSphere:sphere,c,x,y,z);o.scale.set(a,b,d);return o}
+function box(g,c,x,y,z,a,b,d){let o=mesh(g,cube,c,x,y,z);o.scale.set(a,b,d);return o}
+function cyl(g,c,x,y,z,r,h){let o=mesh(g,tube,c,x,y,z);o.scale.set(r,h,r);return o}
+function ring(g,c,x,y,z,r,w){let o=mesh(g,new T.TorusGeometry(r,w,8,32),c,x,y,z);o.rotation.x=PI/2;return o}
+function lathe(g,c,pts,ratio=1){let o=mesh(g,new T.LatheGeometry(pts.map(([y,r])=>new T.Vector2(r,y)),36),c);o.scale.x=ratio;return o}
+function line(g,c,w,pts){return mesh(g,new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(a=>V(...a))),12,w,6,false),c)}
+const ink=0x151420,navy=0x24304a,blue=0x3178c2,cream=0xffe4b1,red=0xc72925,brass=0xf4ab46,wood=0x723830,teal=0x1f4b50,black=new T.MeshPhongMaterial({color:0x10111c,shininess:42,specular:0x292938}),white=new T.MeshBasicMaterial({color:0xfff6d8})
+scene.add(new T.HemisphereLight(0xfff4e7,0xbb807d,1.56))
+for(let [x,y,z,h,c] of [[4,7,4,2.05,0xffe5c1],[-4,3,-4,2.5,0xffc686],[1,2,-5,1.2,0x99ccff]])obj(scene,new T.DirectionalLight(c,h),x,y,z)
+let shadowTex=document.createElement('canvas');shadowTex.width=shadowTex.height=128;let ctx=shadowTex.getContext('2d'),grad=ctx.createRadialGradient(64,64,0,64,64,64);grad.addColorStop(0,'rgba(43,16,26,.69)');grad.addColorStop(.68,'rgba(40,10,17,.22)');grad.addColorStop(1,'transparent');ctx.fillStyle=grad;ctx.fillRect(0,0,128,128)
+const shade=new T.MeshBasicMaterial({map:new T.CanvasTexture(shadowTex),transparent:true,depthWrite:false})
+function shadow(g,x,z,a,b){let m=mesh(g,new T.PlaneGeometry(a,b),shade,x,.012,z);m.rotation.x=-PI/2;return m}
+let env=group(scene),floor=group(env);box(floor,0xb86f49,0,-.09,0,42,.16,42)
+for(let i=-10;i<=10;i++)for(let j=-8;j<=9;j++)box(floor,(i+j)%2?0xdd9964:0xad5843,i*1.6,-.03,j*1.6,1.592,.06,1.592)
+let seed=22;function rand(){return(seed=seed*16807%2147483647)/2147483647}
+function bakery(w){
+ box(w,0xb46142,0,4.8,0,34,10,.28)
+ for(let x=-14;x<=14;x+=7){
+ box(w,wood,x,4.1,.23,5.9,5.35,.28);box(w,0x1d355c,x,4.1,.39,5.54,5.04,.08)
+ for(let j=0;j<7;j++){let h=1+rand()*2.3,u=x-2.33+j*.77;box(w,j%2?0x3f4261:0x202d4a,u,1.6+h/2,.45,.77,h,.04)
+ for(let k=0;k<4;k++)if(rand()<.65)box(w,rand()<.5?0xfca759:0xffd88d,u,1.87+k*.47,.48,.24,.22,.03)}
+ for(let j of [-1,1])box(w,wood,x+j*.97,4.1,.56,.105,5.15,.13)
+ box(w,wood,x,5.43,.56,5.8,.11,.16)
+ box(w,wood,x,1.06,.84,6.88,2.12,1.47);box(w,0xd9874e,x,2.16,.91,7,.17,1.78)
+ for(let j=-2;j<=2;j++){box(w,0x96472d,x+j*1.28,1.1,1.59,1.16,1.8,.08);ball(w,brass,x+j*1.28,1.76,1.66,.079)}
+ for(let j of [-1,1]){let u=x+j*1.91
+ cyl(w,ink,u,7.82,1.76,.032,4.6);mesh(w,new T.CylinderGeometry(.2,.74,.62,20),teal,u,5.78,1.76);ring(w,brass,u,5.47,1.76,.73,.034);ball(w,white,u,5.48,1.76,.31)}
+ for(let j=-1;j<=1;j++){let u=x+j*1.8;box(w,0x653125,u,2.31,1.14,1.62,.1,1.1)
+ for(let k=-1;k<=1;k++){let bun=group(w,u+k*.48,2.55,1.15);bun.rotation.y=.31;ball(bun,0xca6422,0,0,0,.247,.239,.51);for(let l=-1;l<=1;l++)ball(bun,0xffc16b,0,.221-.024*Math.abs(l),l*.18,.14,.026,.046).rotation.y=.4}}
+ }
+}
+let walls=[];for(let i=0;i<4;i++){let w=group(env,-13*sin(i*PI/2),0,-13*cos(i*PI/2));w.rotation.y=i*PI/2;bakery(w);walls.push(w)}
+// Bake repeated meshes into GPU instances. The bakery is static, the cast stays articulated.
+backgroundBuild=false;env.updateMatrixWorld(true);
+function bakeStatic(root){let batches=new Map();
+root.traverse(o=>{if(o.isMesh){let k=o.geometry.uuid+o.material.uuid;if(!batches.has(k))batches.set(k,[]);batches.get(k).push(o)}});
+for(let a of batches.values()){
+ if(a.length<2)continue;
+ let m=new T.InstancedMesh(a[0].geometry,a[0].material,a.length);
+ a.forEach((o,i)=>{m.setMatrixAt(i,o.matrixWorld);o.removeFromParent()});m.instanceMatrix.needsUpdate=true;
+ root.add(m);m.matrix.copy(root.matrixWorld).invert();m.matrixAutoUpdate=false
+}
+}
+bakeStatic(floor);for(let w of walls)bakeStatic(w);
+function s(v){v=max(0,min(1,v));return v*v*(3-2*v)}
+const lerp=(a,b,f)=>a+(b-a)*f
+const mix=(a,b,v)=>a.map((q,i)=>q.map((x,j)=>lerp(x,b[i][j],v)))
+function sample(id,t){let k=tracks[id],p=max(t,0)*30%k.length,j=Math.floor(p);return mix(k[j],k[(j+1)%k.length],p-j)}
+function rod(g,col,r1,r2){return mesh(g,new T.CylinderGeometry(r2,r1,1,16),col)}
+function link(o,a,b){o.position.lerpVectors(a,b,.5);o.scale.y=a.distanceTo(b)+.016;o.quaternion.setFromUnitVectors(V(0,1,0),b.clone().sub(a).normalize())}
+function ik(a,b,l,hint){let d=b.clone().sub(a),len=d.length();d.normalize();let h=hint.clone().addScaledVector(d,-hint.dot(d));if(h.lengthSq()<.0001)h=V(0,0,1).addScaledVector(d,-d.z);return a.clone().lerp(b,.5).addScaledVector(h.normalize(),sqrt(max(0,l*l-len*len*.25)))}
+function makeHand(g,sg){
+ let h=group(g),open=group(h),grip=group(h);
+ // wrist at origin, fingers down local -Y, palm normal local +Z; thumb mirrored.
+ ball(open,ink,0,-.069,0,.104,.134,.067)
+ for(let k=0;k<4;k++){let x=(k-1.5)*.047;ball(open,ink,x,-.176,0,.028,.084-.012*Math.abs(k-1.5),.043)}
+ ball(open,ink,sg*.089,-.078,.032,.051,.089,.037).rotation.z=sg*.58
+ ball(grip,ink,0,-.08,0,.108,.135,.073)
+ for(let k=0;k<4;k++){let x=(k-1.5)*.047;line(grip,ink,.026,[[x,-.124,-.015],[x,-.197,.008],[x,-.207,.056],[x,-.154,.085]])}
+ line(grip,ink,.041,[[sg*.08,-.032,-.01],[sg*.126,-.092,.033],[sg*.087,-.136,.087]])
+ return {h,open,grip}
+}
+function handOrient(hand,dir,norm){
+ // Map -Y onto the direction of fingertips and +Z onto the palm normal.
+ let Y=dir.clone().normalize().negate(),Z=norm.clone().addScaledVector(Y,-norm.dot(Y)).normalize();
+ if(Z.lengthSq()<.1)Z=V(0,0,1).addScaledVector(Y,-Y.z).normalize();
+ let X=Y.clone().cross(Z).normalize()
+ hand.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X,Y,Z))
+}
+// Rounded tailored torso and visible narrow neck. Head proportions and face are unchanged.
+const newProfile=[[-.22,0],[-.20,.26],[-.15,.40],[-.06,.48],[.12,.52],[.30,.52],[.48,.49],[.67,.47],[.86,.48],[1.04,.51],[1.19,.50],[1.29,.42],[1.37,.30],[1.40,.20],[1.40,0]];
+function profileRadius(y){for(let i=1;i<newProfile.length;i++){let [a,r]=newProfile[i-1],[b,t]=newProfile[i];if(y<=b&&b>a)return lerp(r,t,(y-a)/(b-a));}return .2;}
+function garmentPatch(g,color,y0,y1,width0,width1,depth=.019){
+ let v=[],idx=[],N=24,M=28;for(let j=0;j<=M;j++){let f=j/M,y=lerp(y0,y1,f),r=profileRadius(y)+depth,half=lerp(width0,width1,f);for(let i=0;i<=N;i++){let z=lerp(-half,half,i/N),ang=Math.asin(Math.min(.99,Math.max(-.99,z/r)));v.push(.86*r*Math.cos(ang),y,r*Math.sin(ang));if(j<M&&i<N){let k=j*(N+1)+i;idx.push(k,k+N+1,k+1,k+1,k+N+1,k+N+2)}}}
+ let geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(v,3));geom.setIndex(idx);geom.computeVertexNormals();let m=mat(color).clone();m.side=T.DoubleSide;return mesh(g,geom,m);
+}
+function clothX(y,z,extra=.04){let r=profileRadius(y)+extra;return .86*Math.sqrt(Math.max(.005,r*r-z*z))}
+function roundedClothes(body,chef,shirt,trim,neckless=false){
+ lathe(body,shirt,newProfile,.86);
+ // Narrow neck and a subtle neckline instead of a bulky collar ring.
+ if(!neckless)lathe(body,black,[[1.29,.183],[1.36,.184],[1.47,.168],[1.66,.160],[1.80,.173],[1.88,.15],[1.90,0]],.90);
+ ring(body,chef?0x2866a9:0xc66e5c,0,1.37,0,.207,.035).scale.set(.91,1,1);
+ if(chef){
+  lathe(body,navy,[[-.19,.28],[-.16,.39],[-.07,.49],[.12,.544],[.30,.544],[.48,.514],[.57,.503]],.86);
+  lathe(body,0x182238,[[.49,.523],[.56,.507],[.59,.501]],.89);
+  garmentPatch(body,navy,.50,1.16,.36,.30,.028);
+  for(let z of [-.29,.29]){
+   line(body,0x202e45,.046,[[clothX(1.11,z),1.11,z],[clothX(1.23,z),1.23,z],[.14,1.36,z],[-.14,1.36,z],[-.38,1.22,z],[-.44,.57,z]]);
+   ball(body,brass,clothX(1.11,z,.06),1.11,z,.045,.047,.046);
+  }
+  // Curved apron pocket rather than the old rectangular chest block.
+  garmentPatch(body,0x34445d,.04,.32,.255,.255,.041);
+  line(body,0x8d796d,.013,[[clothX(.32,-.25,.05),.32,-.25],[clothX(.32,0,.05),.32,0],[clothX(.32,.25,.05),.32,.25]]);
+ }else{
+  for(let j=0;j<4;j++){let y=.36+j*.20;ball(body,0x9e493e,clothX(y,0,.035),y,0,.032,.037,.037)}
+  line(body,0xeab9a0,.018,[[clothX(.30,0),.3,0],[clothX(.75,0),.75,0],[clothX(1.14,0),1.14,0],[clothX(1.28,0),1.28,0]]);
+ }
+}
+function makeActor(kind,newBody=false,neckless=false,compact=false){
+ let root=group(scene),body=group(root),head=group(body,.02,neckless?2.165:newBody?2.43:1.98,0),eyes=[],legs=[],arms=[];
+ if(compact)head.scale.setScalar(.95);
+ const chef=kind==='chef',shirt=chef?blue:0xd77964,trouser=chef?navy:0x51465c,trim=chef?0x83b3d3:0xebad8a;
+ shadow(root,0,0,2.45,1.64)
+ if(newBody) roundedClothes(body,chef,shirt,trim,neckless); else {
+ lathe(body,shirt,[[-.23,0],[-.23,.5],[.12,.524],[.94,.48],[1.25,.56],[1.39,.48],[1.5,.18],[1.5,0]],.83);
+ if(chef){
+ lathe(body,navy,[[-.22,0],[-.22,.57],[.18,.558],[.66,.51],[.67,.48]],.92);
+ lathe(body,0x151e38,[[.57,.523],[.68,.529]],.94);
+ box(body,navy,.41,.91,0,.119,.64,.77)
+ for(let k of [-1,1]){
+ line(body,0x172640,.055,[[.44,1.18,.32*k],[.18,1.47,.31*k],[-.19,1.45,k*.31],[-.36,.69,k*.32]]);
+ ball(body,brass,.487,1.14,.32*k,.042);
+ line(body,0x1c2137,.046,[[-.44,.65,.06*k],[-.57,.51,.19*k],[-.51,.19,.24*k]])}
+ box(body,0x354667,.485,.29,0,.075,.38,.56);box(body,0xd59453,.528,.437,0,.01,.025,.55)
+ }else{
+ // Separate silhouette and outfit for the customer: knitted collar, jacket seam, muted plum trousers.
+ ring(body,0x96514d,0,1.35,0,.48,.064);box(body,0xeec9a6,.427,.91,0,.041,.79,.082);
+ for(let j=0;j<3;j++)ball(body,0xb85346,.453,.42+j*.25,0,.04);
+ lathe(body,0x9d524e,[[-.21,.499],[-.11,.521],[0,.521]],.84)
+ }
+ }
+ ball(head,black,0,0,0,.803,.801,.8);
+ for(let k of [-1,1]){let a=group(head);a.rotation.y=k*.41;eyes.push(ball(a,white,.793,-.029,0,.042,.122,.081));line(a,0x947b70,.028,[[.76,.161,-.104],[.767,.198,.008],[.752,.18,.109]])}
+ let smile=line(head,cream,.018,[[.75,-.258,-.082],[.75,-.284,0],[.75,-.258,.082]]);
+ let mouth=ball(head,cream,.759,-.265,0,.021,.053,.095);mouth.visible=false;
+ if(chef){
+ let scarf=group(head);scarf.name="original-hair";scarf.rotation.z=.088
+ lathe(scarf,red,[[.284,.773],[.33,.816],[.47,.775],[.62,.682],[.79,.485],[.87,.24],[.889,0]])
+ ring(scarf,0x951f26,0,.31,0,.792,.032);
+ for(let j=0;j<3;j++){let h=[.385,.538,.693][j],r=[.804,.74,.609][j];for(let q=0;q<18;q++){let a=PI*(q+j*.45)/9;ball(scarf,0xffc28d,r*cos(a),h,r*sin(a),.029,.032,.029)}}
+ ball(scarf,red,-.81,.31,0,.15,.16,.19)
+ for(let k of [-1,1])ball(scarf,red,-.98,.12*k+.109,k*.092,.108,.28,.096).rotation.z=-.67
+ }else{
+ let hair=group(head);hair.name="original-hair";
+ // Side-swept bun hairstyle, visibly distinct from the cook.
+ lathe(hair,0x2e2531,[[.246,.764],[.39,.789],[.57,.698],[.75,.52],[.835,.24],[.849,0]]);
+ ball(hair,0x2e2531,-.615,.457,0,.46,.38,.51);ball(hair,0x49313b,-.89,.32,0,.24,.22,.25)
+ ball(hair,0xd6ae77,-.785,.37,0,.053,.125,.25)
+ for(let k of [-1,1]){ball(hair,0x30232e,-.56,-.095,k*.46,.26,.43,.21);ball(head,brass,.055,-.4,k*.765,.057,.079,.053)}
+ let fringe=ball(hair,0x30232e,.365,.48,-.48,.53,.18,.29);fringe.rotation.z=.22
+ }
+ for(let i=0;i<2;i++){
+  let foot=group(root);ball(foot,ink,.071,-.021,0,.30,.144,.166);ball(foot,chef?0x352533:0x67494d,.07,-.116,0,.306,.07,.17)
+  legs.push({thigh:rod(root,trouser,.206,.19),knee:ball(root,trouser,0,0,0,.189),leg:rod(root,trouser,.189,.147),heel:ball(root,trouser,0,0,0,.148),foot,shadow:shadow(root,0,0,.95,.53)})
+  let hand=makeHand(root,i?1:-1)
+  arms.push({cap:ball(root,shirt,0,0,0,.196),sleeve:rod(root,shirt,.196,.184),trim:rod(root,trim,.184,.184),upper:rod(root,ink,.127,.108),elbow:ball(root,ink,0,0,0,.11),fore:rod(root,ink,.112,.085),...hand})
+ }
+ return {root,body,head,eyes,smile,mouth,legs,arms,chef,newBody,neckless,compact,dim:compact?compactDim:dim}
+}
+
+
+const dim=Object.freeze({hipY:2.05,hipWidth:.23,shoulder:[.01,1.266,.535],armUpper:.831,armFore:.831,thigh:.958,calf:.958,headRadius:.803});
+const compactDim=Object.freeze({...dim,hipY:dim.hipY*.88,armUpper:dim.armUpper*.90,armFore:dim.armFore*.90,thigh:dim.thigh*.88,calf:dim.calf*.88});
+const A=makeActor("chef",true,true,true), B=makeActor("customer",true,true,true);

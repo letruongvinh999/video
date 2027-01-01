@@ -1,0 +1,81 @@
+// Head-local contact adaptation. Source skeleton supplies motion and elbow plane;
+// head/prop landmarks come from the actual rendered character, not source human head size.
+const headContact = {
+  earL: {x:.10,y:-.04,side:-1}, earR:{x:.10,y:-.04,side:1},
+  mouth:{y:-.265,z:0},
+};
+const smooth=(a,b,v)=>{let s=T.MathUtils.clamp((v-a)/(b-a),0,1);return s*s*(3-2*s)};
+function headLandmark(actor,key){
+  const radius=dim.headRadius;let p=headContact[key];
+  let local=key==='mouth'?V(Math.sqrt(radius*radius-p.y*p.y-p.z*p.z),p.y,p.z):V(p.x,p.y,p.side*Math.sqrt(radius*radius-p.x*p.x-p.y*p.y));
+  return {local,world:actor.head.localToWorld(local.clone()),normal:local.clone().applyMatrix3(new T.Matrix3().getNormalMatrix(actor.head.matrixWorld)).normalize()};
+}
+function boundHeadPitch(actor,bodyQ,sourceQ){
+  let q=bodyQ.clone().invert().multiply(sourceQ),upright=V(0,1,0).applyQuaternion(bodyQ).y;
+  // Only limit neck flexion for relatively upright torso. Preserve full-body bows and lying.
+  if(upright<.83)return q;
+  let f=V(1,0,0).applyQuaternion(q),pitch=Math.atan2(f.y,Math.hypot(f.x,f.z));
+  let min=-T.MathUtils.degToRad(actor.newBody?25:16),w=smooth(.83,.96,upright);
+  if(pitch<min){let y=pitch+(min-pitch)*w,dir=V(f.x,0,f.z).normalize().multiplyScalar(Math.cos(y));dir.y=Math.sin(y);
+    q.premultiply(new T.Quaternion().setFromUnitVectors(f,dir));}
+  return q;
+}
+function handBasis(f,side){
+ let w=f[side+'Hand'],m=f[side+'HandMiddle1'],i=f[side+'HandIndex1'],p=f[side+'HandPinky1'];
+ let base=m.clone().lerp(i,.20).lerp(p,.15),d=base.sub(w).normalize(),l=i.clone().sub(p).normalize(),n=l.clone().cross(d).normalize();l=d.clone().cross(n).normalize();
+ return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(l,d,n));
+}
+function fixedArm(S,E,W,target,rig=dim){
+ // Analytical two-bone target correction. Lengths never stretch. Source elbow pole only.
+ let v=target.clone().sub(S),dist=v.length(),a=rig.armUpper,b=rig.armFore;
+ let d=T.MathUtils.clamp(dist,Math.abs(a-b)+.025,a+b-.015),axis=v.normalize();
+ let k=(a*a-b*b+d*d)/(2*d),h=Math.sqrt(Math.max(0,a*a-k*k));
+ let pole=E.clone().sub(S);pole.addScaledVector(axis,-pole.dot(axis));
+ if(pole.lengthSq()<1e-8){pole=W.clone().sub(S);pole.addScaledVector(axis,-pole.dot(axis))}
+ if(pole.lengthSq()<1e-8) return {E,W,unreachable:true};
+ pole.normalize();return {E:S.clone().addScaledVector(axis,k).addScaledVector(pole,h),W:S.clone().addScaledVector(axis,d),unreachable:Math.abs(dist-d)>.001};
+}
+function phonePose(actor){
+ const ear=headLandmark(actor,'earR'),n=ear.normal.clone().negate(),headQ=actor.head.getWorldQuaternion(new T.Quaternion());
+ let up=V(0,1,0).applyQuaternion(headQ);up.addScaledVector(n,-up.dot(n)).normalize();
+ let x=up.clone().cross(n).normalize();
+ const q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,up,n));
+ // Top speaker on screen touches near ear; keep screen facing head, body outside surface.
+ const center=ear.world.clone().addScaledVector(n,-.050).addScaledVector(up,-.165);
+ return {q,center,ear:ear.world};
+}
+function anchoredArm(actor,id,t,f,i,S,E,W,handScale,enabled){
+ let side=i?'Right':'Left',sourceQ=handBasis(f,side),out={E,W,delta:new T.Quaternion(),w:0,unreachable:false};
+ if(!enabled)return out;
+ let srcW=f[side+'Hand'],srcM=f[side+'HandMiddle1'],desired,rotation=sourceQ.clone(),w=0;
+ if(id==='phone'&&i===1){
+  // Contact phase is read from the wrist-to-head interval in the original phone take.
+  let distance=srcW.distanceTo(f.Head);w=1-smooth(.275,.46,distance);
+  if(w>.00001){let p=phonePose(actor),d=p.q.clone().multiply(sourceQ.clone().invert());
+   // Fixed grip offset, shared with the rendered prop. No closest-hand switch.
+   const grip=srcM.clone().sub(srcW).multiplyScalar(handScale*.66).applyQuaternion(d).add(V(0,0,.108).applyQuaternion(p.q));
+   desired=p.center.clone().sub(grip);rotation.slerp(p.q,w);}
+ }else if(id==='yawn'&&i===0){
+  // This exact original take has left-hand mouth contact at 3.75–5.75 sec.
+  // Detect contact by source palm position relative to original head.
+  let distance=srcM.distanceTo(f.Head);w=1-smooth(.22,.42,distance);
+  if(w>.00001){
+   let p=headLandmark(actor,'mouth');
+   let center=p.world.clone().addScaledVector(p.normal,.08);
+   let d=srcM.clone().sub(srcW).multiplyScalar(handScale);
+   desired=center.sub(d);
+   // Keep original hand orientation. If fingers cross the head, shift the whole hand
+   // outward slightly without changing the source phalanges.
+   let head=actor.head.getWorldPosition(V());let worldScale=actor.head.getWorldScale(V());let r=dim.headRadius*Math.max(worldScale.x,worldScale.y,worldScale.z)+.035;let projected=0;
+   for(let digit of ['Thumb','Index','Middle','Ring','Pinky'])for(let j=1;j<=4;j++){
+     let pt=f[side+'Hand'+digit+j].clone().sub(srcW).multiplyScalar(handScale).add(desired);
+     let vec=pt.sub(head),p0=vec.dot(p.normal),r2=vec.lengthSq()-p0*p0;
+     if(r2<r*r)projected=Math.max(projected,Math.sqrt(r*r-r2)-p0);
+   }
+   desired.addScaledVector(p.normal,Math.max(0,projected));
+  }
+ }
+ if(!desired)return out;
+ let goal=W.clone().lerp(desired,w),solve=fixedArm(S,E,W,goal,actor.dim);
+ return {...solve,delta:rotation.multiply(sourceQ.clone().invert()),w,goal,desired};
+}
